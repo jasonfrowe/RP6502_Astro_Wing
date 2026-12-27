@@ -1,100 +1,59 @@
-# RP6502 Project Template
+# Astro Wing
 
-Scaffolding for a new Picocomputer 6502 software project, in C with
-either 6502 compiler, cc65 or llvm-mos, or in BASIC. The CMake preset
-sets the language: the `cc65` and `llvm-mos` presets build the C program,
-and the `basic` preset builds the BASIC program. Each program is "Hello,
-world!".
-
-`src/main.c` is the C program, which builds with either compiler:
-
-```c
-#include <rp6502.h>
-#include <stdio.h>
-#include "xram.h"
-
-int main(void)
-{
-    puts("Hello, world!");
-}
-```
-
-`src/main-cc65.s` and `src/main-llvm-mos.s` are assembly for that C.
-To start an assembly language project, replace `src/main.c` in
-`CMakeLists.txt` with the version for the assembler you will use.
-
-`src/main.bas` is the BASIC program. `rp6502_basic()` packages it with
-a BASIC ROM into `hello.rp6502`, and BASIC runs it at start:
-
-```basic
-10 PRINT "Hello, world!"
-```
+A space shooter for the [**RP6502 Picocomputer**](https://picocomputer.github.io/): six sectors, six Guardians and five Relics of Power. It's a port of [*Astro Wing: Starfighter*](https://github.com/jasonfrowe/Astrowing) for the Atari 7800, with its rules and its tunes, new pictures and new arrangements.
 
 <!-- rp6502
-preset: basic
-publish: hello.zip
+preset: llvm-mos/Release
+publish: RP6502_Astro_Wing.zip
+frames: 120
 -->
-[![Hello, world!](https://picocomputer.github.io/rp6502-sdk/hello/screenshot.png)](https://picocomputer.github.io/rp6502-sdk/hello/)
+[![Astro Wing: the title](screenshots/title.png)](https://jasonfrowe.github.io/RP6502_Astro_Wing/RP6502_Astro_Wing/)
 
-[Run it in your browser](https://picocomputer.github.io/rp6502-sdk/hello/),
-BASIC is usable. Type `10` then TAB to edit line 10. `RUN` to run.
+[Play it in your browser](https://jasonfrowe.github.io/RP6502_Astro_Wing/RP6502_Astro_Wing/), with a gamepad or a keyboard.
 
-On each push to `main`, `.github/workflows/web.yml` publishes this web
-player and its screenshot to GitHub Pages. The `preset` in the `rp6502`
-comment above the picture sets the program it plays: `basic` for the
-BASIC program, or a `cc65/Release` or `llvm-mos/Release` preset for the
-C program. To publish yours, open Settings > Pages on GitHub and set
-Source to GitHub Actions.
+| | |
+|---|---|
+| ![The Picket Line](screenshots/picket.png) | ![The Gauntlet](screenshots/gauntlet.png) |
+| ![Sector clear](screenshots/clear.png) | ![The Flagship](screenshots/flagship.png) |
 
-The `if()` in `CMakeLists.txt` has a branch for each language. Keep the
-branch you want, delete the other and the `if()`, and delete the presets
-and files you do not use. Set the `preset` in the `rp6502` comment to a
-preset you keep.
+## Playing
 
-### Requirements:
- * CMake 3.28 or newer
- * Python 3
- * Make or Ninja
- * [cc65 or llvm-mos](https://github.com/picocomputer?view_as=public), for
-   C. Install both if you want to try both.
+| | Gamepad | Keyboard |
+|---|---|---|
+| Turn | d-pad or left stick | Left, Right or A, D |
+| Thrust | B, up or a trigger | Up or W |
+| Fire | A or X | Space or Ctrl |
+| Pause | Start | P or Enter |
+| Quit | Select | Esc |
 
-The install steps for Windows, macOS and Linux are in
-[RP6502-SDK](https://picocomputer.github.io/sdk.html#sdk-install), along with
-the rest of the SDK documentation.
+Destroy the enemies in a sector and its Guardian comes. An arrow at the edge of the screen points to it. It leaps away when it's hurt, and it has a Relic, which makes your ship better.
 
-### Use the template:
-Go to the [GitHub template](https://github.com/picocomputer/rp6502-sdk) and
-select "Use this template" then "Create a new repository". Don't fork it: a
-fork stays linked to this repository and includes its history, while "Use this
-template" makes a new repository with a clean history. Then clone the new
-repository.
+- **Fighters** (gold) surround you and shoot. 100 points.
+- **Interceptors** (green) cross from left to right. 250 points, and every fourth one leaves an orb that restores some of your shield.
+- **Asteroids** can't be destroyed. They crush what they hit, for 50 points, and one that hits a Guardian sends it somewhere else.
+- **Guardians** pay 10 points a hit and 5000 at the end. If you lose a ship when one is at less than half, it's still at half when you return.
 
-### Updating the tools:
-`tools/` holds the CMake and Python scripts that the SDK runs. Update them with
-the "RP6502: update tools" task (Terminal > Run Task), or with:
+A shot costs 1 of your shield's 100, ramming an enemy 2, an asteroid 10 and a Guardian 20. Left and right on the title choose PRO or EASY, whose enemies are slower. Each has its own five best scores, which are saved.
+
+## Sound
+
+All three of the Picocomputer's sound devices play at once: the OPL2 has the music, on all nine channels; the PSG the guns, the engine and the chimes, in stereo; and the PCM device samples of explosions and collisions.
+
+## Building
+
+It needs CMake 3.28, Python 3 and [llvm-mos](https://picocomputer.github.io/sdk.html#sdk-install).
 
 ```bash
-$ cmake -P tools/rp6502.cmake
+cmake --preset llvm-mos/Release
+cmake --build --preset llvm-mos/Release -j8
+build/llvm-mos/release/RP6502_Astro_Wing/rp6502-emu build/llvm-mos/release/RP6502_Astro_Wing/RP6502_Astro_Wing.rp6502
+python3 tests/run.py
 ```
 
-### Updating an older project:
-Projects made before this template merged cc65 and llvm-mos have their compiler
-wired into the top of `CMakeLists.txt`, and a `tools/` that predates any of
-this. Start by copying this template's `tools/rp6502.cmake` over yours. That
-name used to be the cc65 toolchain file; it is now the small script that
-fetches everything, and the toolchain it replaces comes back as
-`tools/cc65-toolchain.cmake` on the first configure.
+The pictures and music are drawn and written by scripts, and what they make is in the repository, so a build doesn't run them. To change them, `pip install -r requirements.txt`, then run `tools/gen_art.py`, `tools/gen_music.py` or `tools/gen_sfx.py`. The paintings are the 7800 game's cover art.
 
-Then replace everything above `project()` with:
+On each push to `main`, `.github/workflows/web.yml` builds the game and publishes the web player to GitHub Pages.
 
-```cmake
-cmake_minimum_required(VERSION 3.28)
+## Licence
 
-include(${CMAKE_CURRENT_LIST_DIR}/tools/rp6502.cmake)
-```
-
-Delete `tools/CMakeLists.txt` and the `add_subdirectory(tools)` line that
-pulled it in — the `include()` above replaces both. Copy `CMakePresets.json`
-from this template as well; that is where the compiler is chosen now. Old
-projects called `rp6502_executable()` with the address their compiler happened
-to use, and `DATA default RESET default` works under both.
+[GPL v3](LICENSE), as the Atari 7800 game is.

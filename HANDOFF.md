@@ -4,9 +4,12 @@ Everything in the 7800 game is here: the title with its scores and a demo, six s
 victory, and the high scores. All the tests pass. It has only been run in the emulator so far, not on a Picocomputer.
 
 What's different from the 7800:
-- Space is square pixels, so the ship is as fast up and down as across, and it has 32 headings, not 16. Its drag is in proportion, so it doesn't bend the course.
+- One rule, asked for: a Guardian keeps away from the ship by its own middle. The 7800 reckons with a 32 x 64 one, so its Guardians dive at a ship just below them.
+- The arrow to the Guardian keeps to the way it has round space until that's the longer by 128 units, never blinks, and slides along the edge of the screen until the Guardian is in sight.
+- None of the other rules: `src/rules.c`, built with `AS_7800`, agrees with the ROM in every frame of `tests/7800`. The one thing it hasn't got is the frames that the 7800 dropped when it was busy.
+- Things are drawn between the 7800's units, and the ship has a picture half way between two headings, so all moves more smoothly. The screen has 1.25 lines for its one.
 - Paintings: the title, a scene before the Flagship, and victory, in place of the drawn screens. Relics are always on the screen.
 - A demo after the scores. A shield bubble, sparks, a shaking screen and rocks far off in the Asteroid Belt, all only to look at.
-- The title's song is an arrangement of Song 1. There, the title took turns with Songs 1 to 3. Every song has a new second half.
+- The songs are the same, note for note, on the OPL2, with a sub-bass, weight for the drums and a quiet echo. The title's changes each time round, not every two minutes.
 
 Ideas: a manual, as the Driver has; a gif for the README.

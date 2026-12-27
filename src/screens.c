@@ -9,6 +9,7 @@ uint8_t state;
 uint16_t st_t;
 static bool fresh;            /* a game has just begun */
 static uint8_t place_, letter; /* in the table, and of the name */
+static uint8_t title_song = SONG_1;
 static uint8_t bonus;         /* what a sector's end adds to the shield */
 
 static void set_state(uint8_t s)
@@ -36,13 +37,15 @@ static void title_text(void)
 
 void title_enter(void)
 {
-    demo = false;
     sfx_quiet = false;
     sfx_engine(false);
     banner_off();
     text_clear();
     gfx_painting(PIC_HERO);
-    music_play(SONG_TITLE);
+    if (demo && ++title_song > SONG_3) /* they take turns, each time round */
+        title_song = SONG_1;
+    music_play(title_song);
+    demo = false;
     title_text();
     set_state(ST_TITLE);
 }
@@ -70,18 +73,16 @@ static void scores_enter(void)
 
 static uint8_t song(void)
 {
-    static const uint8_t songs[SECTORS] = {SONG_PICKET, SONG_PATROL, SONG_BELT, SONG_PICKET, SONG_PATROL, SONG_BOSS};
+    static const uint8_t songs[SECTORS] = {SONG_2, SONG_1, SONG_3, SONG_2, SONG_1, SONG_BOSS};
     return songs[sector];
 }
 
 static void ready_enter(void)
 {
     space_clear();
-    boss_on = false;
-    boss_dying = boss_flash = 0;
     ship_there = true;
     heading = 0;
-    shield = 100;
+    space_show();
     hud_start();
     set_state(ST_READY);
     if (demo)
@@ -94,7 +95,7 @@ static void ready_enter(void)
         text_mid(10, "DESTROY THE FLAGSHIP", C_CYAN);
     } else {
         text_put(10, 13, "ENEMIES LEFT", C_CYAN);
-        text_num(10, 26, left, 2, ' ', C_YELLOW);
+        text_num(10, 26, R.fighters_remaining, 2, ' ', C_YELLOW);
     }
     text_panel(20, 1, 9, 22);
     text_mid(20, "PRESS FIRE TO START", C_YELLOW);
@@ -102,20 +103,18 @@ static void ready_enter(void)
 
 static void sector_enter(uint8_t n)
 {
-    static const uint8_t many[SECTORS] = {20, 40, 60, 80, 99, 0};
     sector = n;
-    left = many[n];
-    boss_half = false;
     sfx_stop_pcm();
     text_clear();
     ship.x = ship.y = 0;
     ship.vx = ship.vy = 0;
     gfx_sector();
-    uint8_t s = shield;
-    ready_enter();
-    if (!fresh)
-        shield = s;             /* what we came with */
+    if (fresh)
+        rules_new_game(n + 1, easy);
+    else
+        rules_level(n + 1);
     fresh = false;
+    ready_enter();
 }
 
 static void scene_enter(void)
@@ -136,10 +135,9 @@ static void new_game(bool demo_)
     sfx_quiet = demo;
     score = 0;
     lives = 3;
-    shield = 100;
     won = 0;
     fresh = true;
-    uint8_t from = demo ? rnd() % 5 : debug_sector;
+    uint8_t from = demo ? rules_rand() % 5 : debug_sector;
     won = demo ? 0 : from;
     if (!demo)
         sfx_play(SFX_START, SFX_PRI_TOP);
@@ -163,12 +161,15 @@ void ship_lost(void)
 {
     ship_there = false;
     burning = false;
+    ship.vx = ship.vy = 0;      /* all is still */
     boom_at(ship.x, ship.y, PAL_FIRE, true);
     boom_at(ship.x, ship.y, PAL_ICE, false);
     spray(&ship, 14, PAL_FIRE);
     spray(&ship, 6, PAL_ICE);
     shake = 40;
     sfx_play(SFX_WRECK, SFX_PRI_TOP);
+    if (!demo)
+        music_stop();           /* until the next ship */
     if (lives > 0)
         lives--;
     if (!demo && lives)
@@ -189,7 +190,6 @@ void boss_beaten(void)
     if (sector < 5) {
         won = sector + 1;
         banner(BANNER_SECTOR_CLEAR, 32, BANNER_STAY);
-        music_play_once(SONG_CLEAR);
         text_panel(8, 4, 8, 24);
         text_mid(8, relics[sector], C_YELLOW);
         text_mid(9, "IS RECOVERED", C_WHITE);
@@ -227,7 +227,7 @@ static void over_enter(void)
     text_num(13, 23, sector + 1, 1, ' ', C_WHITE);
     text_put(13, 25, "OF 6", C_GREY);
     result(15);
-    music_play_once(SONG_OVER);
+    music_stop();
     set_state(ST_OVER);
 }
 
@@ -244,7 +244,7 @@ static void victory_enter(void)
     text_panel(25, 4, 8, 24);
     result(25);
     text_mid(28, "THANKS FOR PLAYING", C_GREEN);
-    music_play(SONG_VICTORY);
+    music_play(title_song);
     set_state(ST_VICTORY);
 }
 
@@ -282,6 +282,7 @@ static void entry_enter(void)
     text_panel(12, 7, 8, 24);
     text_mid(18, "TURN, THEN FIRE", C_GREY);
     banner(BANNER_NEW_HIGH_SCORE, 48, BANNER_STAY);
+    music_play(title_song);
     set_state(ST_ENTRY);
     show_name();
 }
@@ -335,7 +336,7 @@ void game_step(void)
         input_pretend(state == ST_PLAY ? bot() : st_t > 60 ? IN_FIRE : 0);
     switch (state) {
     case ST_TITLE:
-        rnd();                  /* no two games are alike */
+        rules_rand();           /* no two games are alike */
         if (pressed(IN_UP | IN_DOWN | IN_LEFT | IN_RIGHT)) {
             easy ^= 1;
             sfx_play(SFX_SELECT, SFX_PRI_HIT);
@@ -348,13 +349,14 @@ void game_step(void)
         }
         break;
     case ST_SCORES:
-        rnd();
+        rules_rand();
         if (go())
             new_game(false);
         else if (st_t > 480)
             new_game(true);
         break;
     case ST_READY:
+        rules_wait();
         space_move();
         if (go()) {
             sfx_play(SFX_SELECT, SFX_PRI_HIT);
@@ -381,29 +383,27 @@ void game_step(void)
             title_enter();
             break;
         }
-        ship.vx -= ship.vx >> 5;
-        ship.vy -= ship.vy >> 5;
         space_move();
         if (st_t > 130) {
             if (demo)
                 title_enter();
-            else if (lives)
+            else if (lives) {
+                R.player_shield = 100;
+                rules_restart();
                 ready_enter();
+            }
             else
                 over_enter();
         }
         break;
     case ST_CLEAR:
-        ship.x += (uint16_t)ship.vx;
-        ship.y += (uint16_t)ship.vy;
-        ship.vx -= ship.vx >> 5;
-        ship.vy -= ship.vy >> 5;
+        ship_drift();
         space_move();
         if (bonus && (st_t & 1)) { /* the shield fills */
             bonus--;
-            if (shield < 100) {
-                shield++;
-                if ((shield & 7) == 0)
+            if (R.player_shield < 100) {
+                R.player_shield++;
+                if ((R.player_shield & 7) == 0)
                     sfx_play(SFX_TALLY, SFX_PRI_LOW);
             }
         }
@@ -411,7 +411,7 @@ void game_step(void)
             if (st_t > 100)
                 victory_enter();
         } else if (st_t > 480 || (st_t > 90 && go())) {
-            shield = shield + bonus > 100 ? 100 : shield + bonus;
+            R.player_shield = R.player_shield + bonus > 100 ? 100 : R.player_shield + bonus;
             bonus = 0;
             banner_off();
             if (sector == 4)

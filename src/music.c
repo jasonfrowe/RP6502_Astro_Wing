@@ -15,7 +15,7 @@
 
 static int fd = -1;
 static uint8_t current = SONG_NONE;
-static bool once, paused;
+static bool paused;
 static uint32_t loop_at;
 static uint16_t at, have; /* in the buffer: the next byte, and how many there are */
 static bool half;         /* the half that's filled next */
@@ -73,24 +73,17 @@ void music_stop(void)
 
 void music_play(uint8_t song)
 {
-    static const char *const files[] = {"ROM:Title.opl", "ROM:Picket.opl", "ROM:Patrol.opl", "ROM:Belt.opl", "ROM:Boss.opl", "ROM:Over.opl", "ROM:Clear.opl", "ROM:Victory.opl"};
+    static const char *const files[] = {"ROM:Song1.opl", "ROM:Song2.opl", "ROM:Song3.opl", "ROM:Boss.opl"};
     paused = false;
     if (song == current)
         return;
     music_stop();
-    once = false;
     fd = open(files[song], O_RDONLY);
     if (fd < 0)
         return;
     current = song;
     read(fd, &loop_at, sizeof(loop_at));
     start(4);
-}
-
-void music_play_once(uint8_t song)
-{
-    music_play(song);
-    once = true;
 }
 
 void music_pause(bool on)
@@ -134,12 +127,7 @@ void music_update(uint8_t frames)
         writes();
         fill();
         wait = byte();
-        if (!wait) {
-            if (once) {
-                music_stop();
-                return;
-            }
+        if (!wait)
             start(loop_at);
-        }
     }
 }

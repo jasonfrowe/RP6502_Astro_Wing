@@ -2,14 +2,15 @@
 #define GAME_H
 
 /*
- * What the modules share. The rules and their numbers are the Atari 7800 game's. A step is a frame, 60 a second. Space is
- * 1024 x 1024 pixels and wraps round: a place is a uint16_t in 1/64 pixel, so the distance between two is (int16_t)(a - b),
- * the short way. y is down. The ship is always in the middle of the screen. A heading is 1/32 of a turn, clockwise from up.
+ * What the modules share. rules.c has the game itself, in the Atari 7800's units; the bodies here are only what's shown of it.
+ * A step is a frame, 60 a second. A place is a uint16_t in 1/64 pixel, and goes round: the distance between two is
+ * (int16_t)(a - b). y is down. The ship is always in the middle of the screen. A heading is 1/32 of a turn, clockwise from up.
  */
 
 #include <stdbool.h>
 #include <stdint.h>
 #include "gen/assets.h"
+#include "rules.h"
 
 #define NOINLINE __attribute__((noinline))
 #define PX(n) ((int16_t)((n) * 64))
@@ -19,7 +20,7 @@
 
 extern uint8_t frame;             /* they go round */
 extern uint16_t late, pictures;   /* the tests read these: pictures that took more than a frame, and all of them */
-extern volatile uint8_t debug_sector, debug_bot, debug_safe; /* and poke these: the sector a game starts at; the ship flies itself; nothing hurts it */
+extern volatile uint8_t debug_sector, debug_bot, debug_safe, debug_log; /* and poke these: the sector a game starts at; the ship flies itself; nothing hurts it */
 void breathe(void);               /* in a long load: keeps the sound going */
 
 /* ---- things in space (game.c) ---- */
@@ -40,8 +41,9 @@ typedef struct
 extern body_t ship, shot[SHOTS], eshot[ESHOTS], fighter[FIGHTERS], chaser[CHASERS], rock, orb, spark[SPARKS];
 extern uint8_t heading;
 extern bool ship_there, burning;
-extern uint8_t shot_t[SHOTS], shot_h[SHOTS], eshot_t[ESHOTS], orb_t; /* steps left */
-extern uint8_t fighter_on[FIGHTERS], chaser_on[CHASERS], rock_on;
+extern bool shot_on[SHOTS], eshot_on[ESHOTS], orb_on;
+extern uint8_t shot_h[SHOTS];
+extern bool fighter_on[FIGHTERS], chaser_on[CHASERS], rock_on;
 extern uint8_t spark_t[SPARKS], spark_pal[SPARKS];
 typedef struct
 {
@@ -54,8 +56,7 @@ extern uint8_t bubble; /* steps left of the shield's flash */
 extern uint8_t shake;
 
 extern uint8_t sector;       /* 0 to 5 */
-extern uint8_t shield, lives;
-extern uint8_t left;         /* enemies to go before the Guardian */
+extern uint8_t lives;
 extern uint16_t score;       /* in tens */
 extern uint8_t easy;
 extern uint8_t won;          /* relics */
@@ -66,31 +67,28 @@ extern const int8_t sin32[32]; /* times 64 */
 #define COS(h) sin32[((h) + 8) & 31]
 uint8_t rnd(void);
 uint8_t dir32(int16_t dx, int16_t dy);
-bool near(const body_t *a, const body_t *b, uint8_t rx, uint8_t ry);
 bool in_view(const body_t *b);
 int8_t pan_of(const body_t *b);
 void boom_at(uint16_t x, uint16_t y, uint8_t pal, bool big);
 void spray(const body_t *b, uint8_t n, uint8_t pal);
-void award(uint16_t tens);
-void hurt(uint8_t by);
-void bounce(const body_t *from);
-void fire_at_ship(const body_t *from);
-void launch(const body_t *from);  /* a fighter */
 void space_clear(void);           /* nothing's there but the ship */
-void space_move(void);            /* what flies on when nobody's playing */
+void space_move(void);            /* what's only to look at */
+void space_show(void);            /* the bodies, from the rules */
+extern uint8_t joy;               /* what the rules were told */
+void ship_drift(void);
 void play_step(void);
 uint8_t bot(void);                /* what the demo's pilot holds */
 
 /* ---- the Guardians (boss.c) ---- */
 
 extern body_t boss;
-extern bool boss_on, boss_half;   /* half: it was hit that hard before we lost a ship */
-extern uint8_t boss_hp, boss_flash, boss_dying, boss_frame;
-void boss_enter(void);
-void boss_step(void);
-bool boss_hit(const body_t *b, uint8_t more);
-void boss_damage(void);
-void boss_teleport(void);
+extern bool boss_on;              /* it's somewhere in space */
+extern uint8_t boss_flash, boss_dying, boss_frame;
+extern int16_t way_x, way_y;      /* to it, in the rules' units: what the arrow goes by */
+void boss_way(int16_t dx, int16_t dy);
+void boss_show(void);
+void boss_dies(void);
+void boss_dying_step(void);
 
 /* ---- the game's course (screens.c) ---- */
 

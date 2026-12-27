@@ -9,6 +9,7 @@ enemies in a sector and its Guardian comes; an arrow points to it.
   Pause      P or Enter                 Start
   Quit       Esc                        Select
 
-Asteroids can't be destroyed, but they crush whatever they hit.
+The asteroid can't be destroyed, but it crushes whatever it hits: keep off it.
+It goes round space, and comes back.
 Every fourth green Interceptor leaves an orb that restores your shield.
 Left and right on the title choose PRO or EASY.

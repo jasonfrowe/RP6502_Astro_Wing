@@ -7,7 +7,12 @@
 
 uint8_t frame;
 uint16_t late, pictures;
-volatile uint8_t debug_sector, debug_bot, debug_safe;
+volatile uint8_t debug_sector, debug_bot, debug_safe, debug_log;
+static struct
+{
+    uint8_t joy;
+    rules_t r;
+} logged __attribute__((used)); /* the last whole step, for the tests: they may look at R when it's half way */
 static uint8_t vs;
 
 void breathe(void)
@@ -51,6 +56,10 @@ int main(void)
             }
             hud_step();
             gfx_draw();
+            if (debug_log) {
+                logged.joy = joy;
+                logged.r = R;
+            }
             if (st_t < was)         /* another state: it may have loaded something */
                 break;
         }

@@ -329,6 +329,6 @@ _Static_assert(sizeof(xram_layout_t) <= 0xFF00u, "Too much XRAM.");
 #define XRAM_PLANET offsetof(xram_layout_t, sector.planet)
 #define XRAM_BOSS offsetof(xram_layout_t, sector.boss)
 #define XRAM_PAINTING ((XRAM_ART + ART_KEEP + 1) & ~1u)
-_Static_assert(XRAM_PAINTING + sizeof(painting_t) <= sizeof(xram_layout_t), "A painting doesn't fit.");
+_Static_assert(XRAM_PAINTING + sizeof(painting_t) <= 0xFF00u, "A painting doesn't fit.");
 
 #endif

@@ -1,377 +1,247 @@
 #!/usr/bin/env python3
-"""The music: arranges tools/songs.py for the nine channels of the OPL2, as looping VGMs in music/.
+"""The music: the Atari 7800 game's own four songs, played by the OPL2.
 
-  python3 tools/gen_music.py            all of it (or name songs)
-  tools/hear_music.py                   measures the instruments, and plays the songs into WAVs
+  python3 tools/gen_music.py            music/7800/*.vgm (Furnace's exports, for the POKEY) into music/*.vgm (YM3812)
+  tools/hear_music.py                   plays both into WAVs, and compares them
 
-From 6502 Driver's.
+Nothing here is composed. Each of the POKEY's four voices has a channel, which has the voice's pitch and volume at every frame, and a patch
+that was searched for, among all the simple ones, as the nearest to that voice's wave: the square within 1 dB over 16 harmonics.
+Then, quieter, on the channels left over: a sine under the bass, weight for the drums, a double of the tune a little sharp, and its echo.
 
-Channels: 0 lead, 1 second guitar, 2 bass, 3-5 the pad's three notes, 6 the arpeggio, or a counter-melody, or the fifth over the second
-guitar, 7 kick, snare and toms, 8 hats and cymbals.
+The POKEY's distortions, by AUDC's top three bits:
+  $A  a square, at 63920 / 2 / (AUDF + 1) Hz
+  $C  the 4-bit noise. When AUDF + 1 is a multiple of 3, it's 5 steps that repeat, so it has a pitch, 63920 / 5 / (AUDF + 1): *not*
+      the square's for that AUDF. It buzzes in one of three ways, by where in the noise the note begins
+  $8  noise: the snare"""
 
-An FM patch's loudness has little to do with its volume register: it changes with the patch, and with the
-note. So each instrument was measured on an emulator, at every octave (tools/music_levels.json), and MIX below
-says how loud a part should *sound*. A changed instrument has to be measured again: this stops if it wasn't.
-"""
-
-import json
+import math
 import struct
 import sys
-import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
-from songs import SONGS  # noqa: E402
+CLOCK = 1789772.5
+BASE = CLOCK / 28
+SONGS = dict(Song1=dict(bass=0, tune=(3,)), Song2=dict(bass=1, tune=(2, 3)), Song3=dict(bass=0, tune=(2, 3)), Boss=dict(bass=0, tune=(3,)))
 
-LEVELS = ROOT / "tools" / "music_levels.json"
+MASTER = 0              # dB: the lot, against a voice at 15 being a quarter of full scale
+DOUBLE = -10            # dB, against the voice that each goes with
+ECHO, ECHO_FRAMES = -13, 36
+SUB_SQUARE, SUB_BUZZ = -7, -3
+THUMP, CRACK = -2, -7
+
 MOD = (0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12)
-CAR = tuple(m + 3 for m in MOD)
-LEAD, SECOND, BASS, PAD, ARP, DRUM, HAT = 0, 1, 2, 3, 6, 7, 8
 
-# How loud each part sounds, in dB. The whole is set by MASTER.
-MASTER = -31
-MIX = dict(lead=0, second=-7, bass=-1.5, pad=-13, arp=-7.5, drum=1.5, hat=-11)
-
-# Modulator then carrier: flags and multiple, scaling and level, attack and decay, sustain and release, wave.
-# Then feedback and connection.
-INSTRUMENTS = dict(
-    brass=(0x21, 0x1A, 0x92, 0x26, 0, 0x61, 0, 0x82, 0x27, 0, 0x0A),
-    horn=(0x21, 0x20, 0x73, 0x36, 0, 0x61, 0, 0x73, 0x26, 0, 0x08),
-    saw=(0x21, 0x17, 0xF3, 0x27, 0, 0x61, 0, 0xF3, 0x37, 0, 0x0C),
-    reed=(0x22, 0x1E, 0x83, 0x26, 0, 0x61, 0, 0x73, 0x26, 0, 0x04),
-    flute=(0x21, 0x2A, 0x74, 0x46, 0, 0x61, 0, 0x63, 0x26, 0, 0x04),
-    vibes=(0x04, 0x26, 0xF5, 0xF5, 0, 0x81, 0, 0xF4, 0xF5, 0, 0x00),
-    bell=(0x07, 0x24, 0xF4, 0xF4, 0, 0x01, 0, 0xF4, 0xF4, 0, 0x00),
-    musicbox=(0x05, 0x26, 0xF6, 0xF5, 0, 0x02, 0, 0xF5, 0xF5, 0, 0x00),
-    marimba=(0x04, 0x20, 0xF9, 0xF8, 0, 0x01, 0, 0xF6, 0xF6, 0, 0x00),
-    epiano=(0x01, 0x1E, 0xF4, 0x56, 0, 0x01, 0, 0xF4, 0xF6, 0, 0x06),
-    pluck=(0x03, 0x1A, 0xF6, 0xF6, 0, 0x01, 0, 0xF5, 0xF5, 0, 0x04),
-    sequence=(0x01, 0x10, 0xF6, 0xF6, 0, 0x01, 0, 0xF5, 0xF6, 0, 0x0A),
-    stab=(0x21, 0x18, 0xF6, 0x47, 0, 0x21, 0, 0xF5, 0x47, 0, 0x0A),
-    strings=(0x61, 0x1E, 0x53, 0x25, 0, 0x61, 0, 0x53, 0x25, 0, 0x0A),
-    glass=(0x62, 0x28, 0x43, 0x25, 0, 0xA1, 0, 0x53, 0x25, 0, 0x02),
-    synbass=(0x21, 0x0E, 0xF4, 0x28, 0, 0x21, 0, 0xF4, 0x38, 0, 0x08),
-    growl=(0x21, 0x0B, 0xF3, 0x28, 0, 0x21, 0, 0xF4, 0x38, 0, 0x0C),
-    roundbass=(0x21, 0x17, 0xF5, 0x58, 0, 0x21, 0, 0xF4, 0x47, 0, 0x04),
+# Modulator: flags and multiple, level, attack and decay, sustain and release, wave; the carrier's, with no level; feedback and
+# connection; and how loud it is (RMS, at level 0)
+HELD = (0xF0, 0x0F)
+PATCHES = dict(
+    square=((0x22, 26, *HELD, 1), (0x21, *HELD, 0), 6 << 1, 2640),
+    soft=((0x22, 38, *HELD, 0), (0x21, *HELD, 0), 4 << 1, 2700),
+    buzz00011=((0x25, 38, *HELD, 1), (0x21, *HELD, 1), 7 << 1, 1610),
+    buzz00101=((0x21, 8, *HELD, 1), (0x22, *HELD, 0), 6 << 1, 2736),
+    buzz01111=((0x21, 14, *HELD, 0), (0x21, *HELD, 1), 7 << 1, 1489),
+    noise=((0x21, 10, *HELD, 1), (0x20, *HELD, 1), 6 << 1, 1508),
+    sine=((0x21, 63, *HELD, 0), (0x21, *HELD, 0), 0, 2890),
+    thump=((0x01, 22, 0xF8, 0xF8, 0), (0x01, 0xF6, 0xF8, 0), 2 << 1, 2890),
+    crack=((0x0C, 2, 0xF8, 0xF8, 0), (0x02, 0xF8, 0xF7, 0), 7 << 1, 2000),
 )
-
-# A drum: its patch, its note's fall (Hz, a frame each; the last stays), and its loudness beside the others
-DRUMS = dict(
-    K=((0x02, 0x06, 0xFA, 0xFA, 0, 0x01, 0, 0xF7, 0xF8, 0, 0x06), (240, 150, 95, 68, 55), 0),
-    S=((0x0C, 0x02, 0xF8, 0xF8, 0, 0x02, 0, 0xF8, 0xF7, 0, 0x0E), (210, 180), -1),
-    s=((0x0C, 0x02, 0xF8, 0xF8, 0, 0x02, 0, 0xF9, 0xF9, 0, 0x0E), (210, 180), -10),
-    T=((0x01, 0x18, 0xF7, 0xF7, 0, 0x01, 0, 0xF7, 0xF7, 0, 0x06), (260, 220, 190, 170), -1),
-    M=((0x01, 0x18, 0xF7, 0xF7, 0, 0x01, 0, 0xF7, 0xF7, 0, 0x06), (190, 160, 138, 122), -1),
-    L=((0x01, 0x18, 0xF7, 0xF7, 0, 0x01, 0, 0xF6, 0xF7, 0, 0x06), (140, 115, 98, 84), 0),
-    h=((0x0C, 0x00, 0xF8, 0xF8, 0, 0x07, 0, 0xFB, 0xFB, 0, 0x0E), (900,), 0),
-    o=((0x0C, 0x00, 0xF6, 0xF6, 0, 0x07, 0, 0xF7, 0xF7, 0, 0x0E), (900,), 0),
-    r=((0x0E, 0x10, 0xF6, 0xF6, 0, 0x07, 0, 0xF7, 0xF7, 0, 0x08), (620,), -1),
-    C=((0x0C, 0x00, 0xF4, 0xF4, 0, 0x05, 0, 0xF5, 0xF5, 0, 0x0E), (780,), 5),
-)
-
-NAMES = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6, "G": 7,
-         "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
-QUALITIES = {"": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "m7": (0, 3, 7, 10), "maj7": (0, 4, 7, 11),
-             "sus4": (0, 5, 7)}
+WAVES = {0b00011: "buzz00011", 0b00101: "buzz00101", 0b01111: "buzz01111"}
 
 
-def crc(patch):
-    return zlib.crc32(repr(patch).encode()) & 0xFFFF
+def frames(path):
+    """[(AUDF1, AUDC1, ... AUDC4)], one for each 60th of a second; and the frame it loops to"""
+    d = path.read_bytes()
+    u32 = lambda a: struct.unpack_from("<I", d, a)[0]
+    assert d[:4] == b"Vgm " and u32(0x1C)
+    at, loop, regs, out, start = 0x34 + u32(0x34), 0x1C + u32(0x1C), [0] * 16, [], 0
+    while d[at] != 0x66:
+        if at == loop:
+            start = len(out)
+        if d[at] == 0xBB:
+            regs[d[at + 1]] = d[at + 2]
+            at += 3
+        elif d[at] == 0x62:
+            out.append(tuple(regs[:8]))
+            at += 1
+        else:
+            sys.exit(f"{path}: command {d[at]:02x}")
+    # The loop is from the second frame, and its last is the first again (but for voices that haven't begun): so begin there, and loop to it
+    assert start == 1 and all(a == b or not a[1] & 15 for a, b in zip(zip(out[0][::2], out[0][1::2]), zip(out[-1][::2], out[-1][1::2]))), path
+    return out[:-1]
 
 
-def hz(note):
-    return 440.0 * 2.0 ** ((note - 69) / 12)
-
-
-def fnum(freq):
-    for block in range(8):
-        f = round(freq * 2 ** (20 - block) / 49716.0)
-        if f < 1024:
-            return f, block
-    return 1023, 7
-
-
-# --------------------------------------------------------------------------- the notation
-
-def tune(text, up=0):
-    """[(sixteenth, note, how many)]"""
-    out, at = [], 0
-    for tok in text.replace("|", " ").split():
-        name, n = tok.split(":")
-        if name != "r":
-            out.append((at, 12 * (int(name[-1]) + 1) + NAMES[name[:-1]] + up, int(n)))
-        at += int(n)
+def poly4():
+    s, out = 15, []
+    for _ in range(15):
+        out.append(s & 1)
+        s = s >> 1 | ((s ^ s >> 1) & 1) << 3
     return out
 
 
-def check_tune(where, text, bars, bar):
-    lens = [sum(int(t.split(":")[1]) for t in b.split()) for b in text.split("|")]
-    if lens != [bar] * bars:
-        sys.exit(f"{where}: bars of {lens}, not {bars} of {bar}")
+POLY4 = poly4()
 
 
-def chord(name, up):
-    """(the bass's pitch class, the chord's from its root up)"""
-    name, _, low = name.partition("/")
-    root = name[:2] if name[1:2] in ("#", "b") else name[:1]
-    pcs = [(NAMES[root] + up + i) % 12 for i in QUALITIES[name[len(root):]]]
-    return (NAMES[low] + up) % 12 if low else pcs[0], pcs
+def buzz(audf, frame):
+    """Which of the three a note that starts here has"""
+    first = int(frame * CLOCK / 60)
+    steps = [POLY4[(first + 28 * (audf + 1) * k) % 15] for k in range(5)]
+    turns = [int("".join(map(str, (steps + steps)[k:k + 5])), 2) for k in range(5)]
+    return WAVES[next(w for w in WAVES if w in turns)]
 
 
-def pattern(p, k):
-    """A part's pattern for bar k: the one, or the next of a list"""
-    return p if isinstance(p, str) else p[k % len(p)]
+def db(volume):
+    return 20 * math.log10(volume / 15)
 
 
-def hits(p, k):
-    """[(sixteenth, character, how many)]: a hit lasts through the - after it, or to the next one if none"""
-    p = pattern(p, k)
-    out = []
-    for i, c in enumerate(p):
-        if c not in ".-":
-            n = 1
-            while i + n < len(p) and p[i + n] == "-":
-                n += 1
-            out.append((i, c, n))
-    return out
+class Voices:
+    """What the POKEY does, frame by frame: (patch, Hz, dB, whether a note starts), or None for silence"""
 
+    def __init__(self, regs):
+        self.v = []
+        for ch in range(4):
+            row, was, patch = [], 0, None
+            for i, r in enumerate(regs):
+                f, c = r[2 * ch], r[2 * ch + 1]
+                kind, vol = c >> 5, c & 15
+                start = vol > was
+                was = vol
+                if not vol:
+                    row.append(None)
+                    continue
+                if kind == 5:
+                    patch, hz = "square", BASE / 2 / (f + 1)
+                elif kind == 6:
+                    assert (f + 1) % 3 == 0 and (f + 1) % 5, f"AUDF {f}: this buzz has 15 steps, or none"
+                    if start:
+                        patch = buzz(f, i)
+                    hz = BASE / 5 / (f + 1)
+                elif kind == 4:
+                    patch, hz = "noise", 60 * BASE / 841 / (f + 1)         # it was matched at AUDF 75
+                else:
+                    sys.exit(f"AUDC {c:02x}: a distortion that isn't known here")
+                row.append((patch, hz, db(vol), start))
+            self.v.append(row)
 
-# --------------------------------------------------------------------------- the arranger
-
-class Arranger:
-    """Collects notes, by the frame, for each channel"""
-
-    def __init__(self, name, song, levels):
-        self.name, self.song, self.levels = name, song, levels
-        self.bar = song.get("bar", 16)
-        speed = song["speed"]
-        self.pair = speed if isinstance(speed, tuple) else (speed, speed)
-        self.notes = []           # (frame, end, channel, instrument or drum, note, dB)
-        self.voicing = None
-        self.marks = []           # each section's first frame
-
-    def frame(self, sixteenth):
-        a, b = self.pair
-        return sixteenth // 2 * (a + b) + sixteenth % 2 * a
-
-    def add(self, at, n, ch, ins, note, db):
-        self.notes.append((self.frame(at), self.frame(at + n), ch, ins, note, db))
-
-    def chords(self, sec, up):
-        out = []
-        for b in sec["chords"].split("|"):
-            both = [chord(c, up) for c in b.split()]
-            out.append([both[i * len(both) // self.bar] for i in range(self.bar)])
+    def drums(self):
+        """{frame: K or S}. A kick is a square that jumps up a fourth, for its second frame"""
+        out = {}
+        for row in self.v:
+            for i, n in enumerate(row):
+                if n and n[3]:
+                    after = row[(i + 1) % len(row)]
+                    if n[0] == "noise":
+                        out[i] = "S"
+                    elif n[0] == "square" and n[1] < 126 and after and 1.3 < after[1] / n[1] < 1.35:
+                        out[i] = "K"
         return out
 
-    def voice(self, pcs):
-        """Three notes of the chord, near the last three, so that the pad moves smoothly"""
-        if len(pcs) == 4:
-            pcs = pcs[1:]                      # the bass has the root
-        best = None
-        for inv in range(3):
-            order = pcs[inv:] + pcs[:inv]
-            for octave in (48, 60):
-                v = [octave + order[0]]
-                for pc in order[1:]:
-                    v.append(v[-1] + 1 + (pc - v[-1] - 1) % 12)
-                if v[0] < 52 or v[-1] > 76:
-                    continue
-                cost = sum(abs(a - b) for a, b in zip(v, self.voicing or (57, 62, 65)))
-                if best is None or cost < best[0]:
-                    best = (cost, v)
-        self.voicing = best[1]
-        return best[1]
 
-    def section(self, sec, start):
-        where, bar = f"{self.name}, section {len(self.marks)}", self.bar
-        up = sec.get("up", 0)
-        ins = {"pad": "strings", "arp": "pluck", **self.song["ins"], **sec.get("ins", {})}
-        mix = {k: v + sec.get("mix", {}).get(k, 0) for k, v in MIX.items()}
-        chords = self.chords(sec, up)
-        nbars = len(chords)
-        at = lambda i: chords[min(i, nbars * bar - 1) // bar][min(i, nbars * bar - 1) % bar]
+def fnum(hz):
+    for block in range(8):
+        f = round(hz * 2 ** (20 - block) / 49716.0)
+        if f < 1024:
+            return f, block
+    sys.exit(f"{hz} Hz")
 
-        lead = tune(sec["lead"], up) if sec.get("lead") else []
-        if lead:
-            check_tune(where + ", lead", sec["lead"], nbars, bar)
-        for i, n, d in lead:
-            self.add(start + i, d, LEAD, ins["lead"], n, mix["lead"] + (0 if i % 4 == 0 else -1.5))
 
-        second = sec.get("two")
-        if second == "echo":
-            for i, n, d in lead:
-                self.add(start + i + 3, d, SECOND, ins["two"], n, mix["second"] - 3)
-        elif second == "twin":
-            for i, n, d in lead:
-                under = next(m for m in range(n - 3, n - 15, -1) if m % 12 in at(i)[1])
-                self.add(start + i, d, SECOND, ins["two"], under, mix["second"])
-        elif second:
-            for b in range(nbars):
-                for i, c, d in hits(second, b):
-                    pcs = at(b * bar + i)[1]
-                    root = 40 + (pcs[0] - 40) % 12                     # E2 to D#3
-                    n = root + {"R": 0, "O": 12, "5": 7, "3": (pcs[1] - pcs[0]) % 12}[c]
-                    self.add(start + b * bar + i, d, SECOND, ins["two"], n, mix["second"] + 4 + (0 if i % 4 == 0 else -2))
-                    if not (sec.get("arp") or sec.get("counter")):
-                        self.add(start + b * bar + i, d, ARP, ins["two"], n + 7, mix["second"] + 2 + (0 if i % 4 == 0 else -2))
+def level(patch, want):
+    """The carrier's, for it to sound this loud"""
+    return min(63, max(0, round((20 * math.log10(PATCHES[patch][3] / 2048) - want - MASTER) / .75)))
 
-        if sec.get("counter"):
-            check_tune(where + ", counter", sec["counter"], nbars, bar)
-            for i, n, d in tune(sec["counter"], up):
-                self.add(start + i, d, ARP, ins["arp"], n, mix["arp"] + 1)
-        elif sec.get("arp"):
-            for b in range(nbars):
-                for i, c, d in hits(sec["arp"], b):                # 1 the root, from C4 up, then the chord's other notes
-                    pcs, k = at(b * bar + i)[1], int(c) - 1
-                    n = 60 + pcs[0] + (pcs[k % len(pcs)] - pcs[0]) % 12 + 12 * (k // len(pcs))
-                    self.add(start + b * bar + i, d, ARP, ins["arp"], n, mix["arp"] + (0 if i % 4 == 0 else -2))
 
-        for b in range(nbars):
-            t = b * bar
-            for i, c, d in hits(sec["bass"], b):
-                low, pcs = at(t + i)
-                root = 28 + (low - 28) % 12                        # E1 to D#2
-                nxt = 28 + (at(t + bar)[0] - 28) % 12
-                n = {"R": root, "O": root + 12, "2": root + 2, "4": root + 5, "5": root + 7, "3": root + (pcs[1] - low) % 12, "a": nxt - 1}[c]
-                if c == "5" and (n % 12) not in pcs:
-                    n = root + 12
-                if c == "a" and nxt == root:
-                    n = root + 7
-                self.add(start + t + i, d, BASS, ins["bass"], n, mix["bass"] + (0 if i % 4 == 0 else -1.5))
-            prev = None
-            for i, c, d in hits(sec.get("pad", "x---------------" if lead else "") or "." * bar, b):
-                cuts = [i] + [j for j in range(i + 1, i + d) if at(t + j) != at(t + j - 1)] + [i + d]
-                for x, y in zip(cuts, cuts[1:]):
-                    if at(t + x) != prev:
-                        prev = at(t + x)
-                        self.voice(prev[1])
-                    for v, n in enumerate(self.voicing):
-                        self.add(start + t + x, y - x, PAD + v, ins["pad"], n, mix["pad"])
-            kit = sec["fill"] if b == nbars - 1 and "fill" in sec else sec["kit"]
-            for i, c, d in hits(kit[0], b):
-                self.add(start + t + i, 1, DRUM, c, None, mix["drum"])
-            for i, c, d in hits(kit[1], b):
-                if b == 0 and i == 0 and "K" in pattern(kit[0], b):
-                    c = "C"                                        # a section opens with a crash
-                self.add(start + t + i, 1, HAT, c, None, mix["hat"] + (0 if i % 4 == 0 else -2.5 if i % 2 == 0 else -5))
-        self.marks.append(self.frame(start))
-        return start + nbars * bar
-
-    # ----------------------------------------------------------------------- the registers
-
-    def level(self, ins, note, db):
-        """The carrier's level register, for it to sound this loud"""
-        m = self.levels[ins]
-        if note is None:
-            at = m["db"][0]
+def arrange(name):
+    """A pass: for each frame, for each channel, (patch, Hz, level, whether to strike it), or None"""
+    voices = Voices(frames(ROOT / "music/7800" / f"{name}.vgm"))
+    n, song, drums = len(voices.v[0]), SONGS[name], voices.drums()
+    out = [[None] * 9 for _ in range(n)]
+    tune = [next((voices.v[c][i] for c in reversed(song["tune"]) if voices.v[c][i]), None) for i in range(n)]
+    sub, hz = None, 0
+    for i in range(n):
+        for c in range(4):
+            v = voices.v[c][i]
+            out[i][c] = v and (*v[:3], False)
+        # 4: the drums' weight
+        if i in drums:
+            hit = i
+        since = i - hit if drums and i >= min(drums) else 99
+        if since < 14:
+            if drums[hit] == "K":
+                out[i][4] = ("thump", (170, 120, 84, 62, 52)[min(since, 4)], THUMP, since == 0)
+            elif since < 10:
+                out[i][4] = ("crack", (230, 190)[min(since, 1)], CRACK, since == 0)
+        # 5: under the bass. The buzz is over in five frames; this fades for twenty
+        v = voices.v[song["bass"]][i]
+        if v and v[0] == "square":
+            out[i][5] = ("sine", v[1] / 2, v[2] + SUB_SQUARE, False)
         else:
-            x = min(max((note - 24) / 12, 0), len(m["db"]) - 1.001)
-            at = m["db"][int(x)] + (m["db"][int(x) + 1] - m["db"][int(x)]) * (x % 1)
-        return min(63, max(0, round((at - MASTER - db) / 0.75)))
+            if v and v[3]:
+                sub, hz = i, v[1]
+            if sub is not None and i - sub < 20:
+                out[i][5] = ("sine", hz, SUB_BUZZ - 1.0 * (i - sub), False)
+        # 6: the tune, a little sharp. 7: its echo
+        if tune[i] and tune[i][0] == "square":
+            out[i][6] = ("soft", tune[i][1] * 1.004, tune[i][2] + DOUBLE, False)
+    for i in range(n):
+        t = tune[i - ECHO_FRAMES]                       # from the end, for the first few
+        if t and t[0] == "square":
+            out[i][7] = ("soft", t[1] * .998, t[2] + ECHO, False)
+    return out
 
-    def writes(self, end):
-        """{frame: [(register, value)]}. An echo that runs past the end is heard at the loop."""
-        at = {}
 
-        def put(frame, order, *regs):
-            at.setdefault(frame % end if frame >= end else frame, []).append((order, regs))
-        by_ch = {}
-        for n in sorted(self.notes, key=lambda n: n[0]):
-            by_ch.setdefault(n[2], []).append(n)
-        for ch, notes in by_ch.items():
-            for k, (f0, f1, _, ins, note, db) in enumerate(notes):
-                nxt = notes[k + 1][0] if k + 1 < len(notes) else end + 999
-                drum = note is None
-                patch, fall, rel = DRUMS[ins] if drum else (INSTRUMENTS[ins], None, 0)
-                m, c = MOD[ch], CAR[ch]
-                tl = self.level(ins, note, db + rel)
-                f, b = fnum(fall[0] if drum else hz(note) * (1.0015 if ch == SECOND else 1))
-                put(f0, 1, (0xB0 + ch, 0), (0x20 + m, patch[0]), (0x40 + m, patch[1]), (0x60 + m, patch[2]),
-                    (0x80 + m, patch[3]), (0xE0 + m, patch[4]), (0x20 + c, patch[5]), (0x40 + c, tl),
-                    (0x60 + c, patch[7]), (0x80 + c, patch[8]), (0xE0 + c, patch[9]), (0xC0 + ch, patch[10]),
-                    (0xA0 + ch, f & 255), (0xB0 + ch, 0x20 | b << 2 | f >> 8))
-                if drum:
-                    for j, fr in enumerate(fall[1:], 1):
-                        if f0 + j < nxt:
-                            f, b = fnum(fr)
-                            put(f0 + j, 1, (0xA0 + ch, f & 255), (0xB0 + ch, 0x20 | b << 2 | f >> 8))
-                # let go a frame early, or the next note has no attack
-                off = min(f1, nxt) - 1 if not drum else min(f0 + 24, nxt - 1)
-                if off > f0:
-                    put(off, 0, (0xB0 + ch, (b << 2 | f >> 8)))
-        return {f: [r for _, regs in sorted(w, key=lambda w: w[0]) for r in regs] for f, w in at.items()}
+def write(name):
+    once = arrange(name)
+    first = [list(r) for r in once]
+    for r in first[:ECHO_FRAMES]:
+        r[7] = None                                     # there's nothing to echo yet
+    data, have, wait, loop, most = bytearray(), {}, 0, 0, 0
 
-    def vgm(self):
-        at = 0
-        for sec in self.song["sections"]:
-            at = self.section(sec, at)
-        end, loop_frame = self.frame(at), self.marks[self.song["loop"]]
-        data, have, loop, wait = bytearray(), {}, 0, 0
-
-        def flush():
-            nonlocal wait
-            while wait:
-                n = min(wait, 65535 // 735)
-                data.extend(b"\x62" if n == 1 else b"\x61" + struct.pack("<H", 735 * n))
-                wait -= n
-        writes = self.writes(end)
-        for frame in range(end):
-            if frame == loop_frame:
-                flush()
-                have, loop = {}, len(data)
-            for reg, val in ([(0x01, 0x20), (0xBD, 0)] if frame == loop_frame or not frame else []) + writes.get(frame, []):
-                # only what changes; but a key let go and pressed again is two writes
-                if have.get(reg) != val:
+    def flush():
+        nonlocal wait
+        while wait:
+            k = min(wait, 65535 // 735)
+            data.extend(b"\x62" if k == 1 else b"\x61" + struct.pack("<H", 735 * k))
+            wait -= k
+    for part in (first, once):
+        flush()
+        have, loop = {}, len(data)                      # and it all has to be set again, as we come here from the end too
+        for i, row in enumerate(part):
+            regs = [] if i else [(0x01, 0x20), (0xBD, 0)]
+            for ch, v in enumerate(row):
+                key = 0xB0 + ch
+                if not v:
+                    if have.get(key, 0x20) & 0x20:
+                        regs.append((key, have.get(key, 0) & 0x1F))
+                    continue
+                patch, hz, loud, strike = v
+                (m0, m1, m2, m3, m4), (c0, c2, c3, c4), fb, _ = PATCHES[patch]
+                m, (f, b) = MOD[ch], fnum(hz)
+                if strike:
+                    regs.append((key, have.get(key, 0) & 0x1F))
+                regs += [(0x20 + m, m0), (0x40 + m, m1), (0x60 + m, m2), (0x80 + m, m3), (0xE0 + m, m4), (0x23 + m, c0),
+                         (0x43 + m, level(patch, loud)), (0x63 + m, c2), (0x83 + m, c3), (0xE3 + m, c4), (0xC0 + ch, fb),
+                         (0xA0 + ch, f & 255), (key, 0x20 | b << 2 | f >> 8)]
+            k = 0
+            for reg, val in regs:
+                if have.get(reg) != val:                # only what changes
                     flush()
                     have[reg] = val
                     data += bytes((0x5A, reg, val))
+                    k += 1
+            most = max(most, k)
             wait += 1
-        flush()
-        data.append(0x66)
-        head = bytearray(0x80)
-        head[:4] = b"Vgm "
-        for off, v in ((0x04, 0x80 + len(data) - 4), (0x08, 0x151), (0x18, end * 735), (0x1C, 0x80 + loop - 0x1C),
-                       (0x20, (end - loop_frame) * 735), (0x24, 60), (0x34, 0x80 - 0x34), (0x50, 3579545)):
-            struct.pack_into("<I", head, off, v)
-        return bytes(head + data), end, max(len(w) for w in writes.values())
-
-    def clashes(self):
-        """Long notes of a tune, a semitone from the chord under them: a wrong note, or meant?"""
-        out = []
-        at = 0
-        for s, sec in enumerate(self.song["sections"]):
-            ch = self.chords(sec, 0)
-            for part in ("lead",):
-                if not sec.get(part):
-                    continue
-                for i, n, d in tune(sec[part]):
-                    pcs = ch[i // self.bar][i % self.bar][1]
-                    if d >= 4 and n % 12 not in pcs and ((n - 1) % 12 in pcs or (n + 1) % 12 in pcs):
-                        out.append(f"{part} section {s} bar {i // self.bar + 1}: note {n % 12} for {d} over {pcs}")
-        return out
-
-
-def read_levels():
-    levels = json.loads(LEVELS.read_text())
-    for name, patch in [*INSTRUMENTS.items()] + [(k, v[0] + v[1]) for k, v in DRUMS.items()]:
-        if levels.get(name, {}).get("crc") != crc(patch):
-            sys.exit(f"{name} has changed since it was measured: run tools/hear_music.py --measure")
-    return levels
-
-
-def main():
-    levels = read_levels()
-    for name in sys.argv[1:] or SONGS:
-        a = Arranger(name, SONGS[name], levels)
-        data, end, most = a.vgm()
-        (ROOT / "music").mkdir(exist_ok=True)
-        (ROOT / "music" / f"{name}.vgm").write_bytes(data)
-        print(f"music/{name}.vgm: {end / 60:.0f} s, {len(data)} bytes, at most {most} notes' writes in a frame")
-        for c in a.clashes():
-            print("   ", c)
+    flush()
+    data.append(0x66)
+    n = len(once)
+    head = bytearray(0x80)
+    head[:4] = b"Vgm "
+    for off, v in ((0x04, 0x80 + len(data) - 4), (0x08, 0x151), (0x18, 2 * n * 735), (0x1C, 0x80 + loop - 0x1C),
+                   (0x20, n * 735), (0x24, 60), (0x34, 0x80 - 0x34), (0x50, 3579545)):
+        struct.pack_into("<I", head, off, v)
+    (ROOT / "music" / f"{name}.vgm").write_bytes(head + data)
+    print(f"music/{name}.vgm: {n / 60:.1f} s, {len(data)} bytes, at most {most} writes in a frame")
 
 
 if __name__ == "__main__":
-    main()
+    for s in sys.argv[1:] or SONGS:
+        write(s)

@@ -248,27 +248,46 @@ static void draw_boss(void)
     }
 }
 
-/* At the edge of the screen, the way to the Guardian */
+/* At the edge of the screen, the way to the Guardian, for as long as we can't see it */
+#define EDGE_X 144
+#define EDGE_Y 88
+bool arrow_on;
+int16_t arrow_x __attribute__((used)), arrow_y __attribute__((used)); /* from the middle */
 static void draw_arrow(void)
 {
-    if (!boss_on || !ship_there || in_view(&boss) || (frame & 32))
+    static uint8_t d;           /* sixteenths of a turn */
+    uint16_t ax = (uint16_t)(way_x < 0 ? -way_x : way_x) * 2, ay = (uint16_t)(way_y < 0 ? -way_y : way_y) * 5 >> 2;
+    /* A good part of it has to be on the screen; and once it is, almost all of it has to go before the arrow's back */
+    uint8_t part = arrow_on ? 14 : 4;
+    arrow_on = boss_on && !boss_dying && ship_there && (ax + part > 160 + boss_w[sector] / 2 || ay + part > 104 + boss_h[sector] / 2);
+    if (!arrow_on)
         return;
-    uint8_t d = dir32((int16_t)(boss.x - ship.x), (int16_t)(boss.y - ship.y)) + 1;
-    d = (d & 31) >> 1;          /* sixteenths */
-    int16_t x = 152 + SIN(d * 2) * 2, y = 112 - (COS(d * 2) * 5 >> 2);
-    uint8_t attr = MODE5_2BPP;
-    if (d > 12) {
-        d = 16 - d;
+    uint8_t to = dir32(way_x * 2, way_y + (way_y >> 2)), off = (to - d * 2) & 31;
+    if (off > 1 && off < 31)    /* it doesn't dither between two */
+        d = ((to + 1) & 31) >> 1;
+    /* where a line to it meets the edge */
+    if (ax * (EDGE_Y / 8) > ay * (EDGE_X / 8)) {
+        ay = ay * EDGE_X / ax;
+        ax = EDGE_X;
+    } else {
+        ax = ax * EDGE_Y / ay;
+        ay = EDGE_Y;
+    }
+    arrow_x = way_x < 0 ? -(int16_t)ax : (int16_t)ax;
+    arrow_y = way_y < 0 ? -(int16_t)ay : (int16_t)ay;
+    uint8_t k = d, attr = MODE5_2BPP;
+    if (k > 12) {
+        k = 16 - k;
         attr |= FLIP_X;
-    } else if (d > 8) {
-        d -= 8;
+    } else if (k > 8) {
+        k -= 8;
         attr |= FLIP_X | FLIP_Y;
-    } else if (d > 4) {
-        d = 8 - d;
+    } else if (k > 4) {
+        k = 8 - k;
         attr |= FLIP_Y;
     }
-    uint16_t img = XRAM_ART + ART_ARROW + (uint16_t)d * ART_ARROW_SIZE;
-    put(x, y, img, PAL_ARROW, MODE5_SIZE(16, 16), attr);
+    int8_t beat = frame & 16 ? 1 : -1; /* it's never off, but it moves */
+    put(152 + arrow_x + (SIN(d * 2) * beat >> 5), 112 + arrow_y - (COS(d * 2) * beat >> 5), XRAM_ART + ART_ARROW + (uint16_t)k * ART_ARROW_SIZE, PAL_ARROW, MODE5_SIZE(16, 16), attr);
 }
 
 static void draw_ship(void)
@@ -279,7 +298,7 @@ static void draw_ship(void)
     sy = 120 + jolt_y;
     bool flip = heading > 16;
     uint8_t h = flip ? 32 - heading : heading;
-    SPR(ART_SHIP + (uint16_t)h * ART_SHIP_SIZE, shield < 20 && (frame & 8) ? PAL_ALERT : PAL_SHIP, 28, 28, flip ? MODE5_4BPP | FLIP_X : MODE5_4BPP);
+    SPR(ART_SHIP + (uint16_t)h * ART_SHIP_SIZE, R.player_shield < 20 && (frame & 8) ? PAL_ALERT : PAL_SHIP, 24, 24, flip ? MODE5_4BPP | FLIP_X : MODE5_4BPP);
     if (bubble)
         SPR(ART_BUBBLE + (bubble < 6 ? ART_BUBBLE_SIZE : 0), PAL_BUBBLE, 40, 40, MODE5_2BPP);
 }
@@ -298,27 +317,28 @@ static void draw_space(void)
             uint8_t t = spark_t[i];
             SPR(ART_PUFF + (t > 15 ? 0 : t > 9 ? 1 : t > 4 ? 2 : 3) * ART_PUFF_SIZE, spark_pal[i], 8, 8, MODE5_4BPP);
         }
-    if (orb_t && (orb_t > 60 || (frame & 4)) && place(orb.x, orb.y))
+    draw_arrow();               /* while there's sure to be room in the list */
+    if (orb_on && (R.energy_timer > 60 || (frame & 4)) && place(orb.x, orb.y))
         SPR(ART_ORB + (uint16_t)(frame >> 2 & 3) * ART_ORB_SIZE, PAL_PRIZE, 16, 16, MODE5_4BPP);
     draw_boss();
     if (rock_on && place(rock.x, rock.y)) {
         static uint8_t turn, step;
-        if (++step > 4) {
+        if (++step > 3) {
             step = 0;
             if (++turn >= ROCK_TURNS)
                 turn = 0;
         }
-        SPR(ART_ROCK + (uint16_t)turn * ART_ROCK_SIZE, PAL_ROCK, 32, 32, MODE5_4BPP);
+        SPR(ART_ROCK + (uint16_t)turn * ART_ROCK_SIZE, PAL_ROCK, 40, 40, MODE5_4BPP);
     }
     uint8_t lamp = frame >> 3 & 3;
     for (uint8_t i = 0; i < FIGHTERS; i++)
         if (fighter_on[i] && place(fighter[i].x, fighter[i].y))
-            SPR(ART_GOLD + (uint16_t)lamp * ART_GOLD_SIZE, PAL_GOLD, 24, 16, MODE5_4BPP);
+            SPR(ART_GOLD + (uint16_t)lamp * ART_GOLD_SIZE, PAL_GOLD, 16, 12, MODE5_4BPP);
     for (uint8_t i = 0; i < CHASERS; i++)
         if (chaser_on[i] && place(chaser[i].x, chaser[i].y))
-            SPR(ART_GREEN + (uint16_t)lamp * ART_GREEN_SIZE, PAL_GREEN, 24, 16, MODE5_4BPP);
+            SPR(ART_GREEN + (uint16_t)lamp * ART_GREEN_SIZE, PAL_GREEN, 20, 12, MODE5_4BPP);
     for (uint8_t i = 0; i < SHOTS; i++)
-        if (shot_t[i] && place(shot[i].x, shot[i].y)) {
+        if (shot_on[i] && place(shot[i].x, shot[i].y)) {
             uint8_t h = shot_h[i] & 15; /* half a turn is the same */
             bool flip = h > 8;
             if (flip)
@@ -327,7 +347,7 @@ static void draw_space(void)
         }
     draw_ship();
     for (uint8_t i = 0; i < ESHOTS; i++)
-        if (eshot_t[i] && place(eshot[i].x, eshot[i].y))
+        if (eshot_on[i] && place(eshot[i].x, eshot[i].y))
             SPR(ART_SHOT + (frame & 4 ? ART_SHOT_SIZE : 0), i == ESHOTS - 1 ? PAL_WARP : PAL_FIRE, 8, 8, MODE5_4BPP);
     for (uint8_t i = 0; i < BOOMS; i++)
         if (boom[i].t && place(boom[i].x, boom[i].y)) {
@@ -337,7 +357,6 @@ static void draw_space(void)
             else
                 put(sx - 16, sy - 16, img, boom[i].pal, MODE5_SIZE(32, 32), i & 1 ? MODE5_4BPP | FLIP_X : MODE5_4BPP);
         }
-    draw_arrow();
 }
 
 /* The relics, round the middle of a painting */

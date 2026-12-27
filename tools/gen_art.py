@@ -108,6 +108,15 @@ def draw(model, w, h, line=True, **k):
     return outline(a) if line else a
 
 
+def squeeze(model, size, w, h, **k):
+    """A model of that size, made w x h, whatever its shape was"""
+    a = render(model, w, round(size[1] * w / size[0]), scale=size[0] / w, **k)
+    a = np.concatenate([a[..., :3] * a[..., 3:], a[..., 3:]], -1)
+    tall = np.stack([np.array(Image.fromarray(a[..., c].astype(np.float32)).resize((w * 5, h * 5), Image.BOX)) for c in range(4)], -1)
+    tall[..., :3] /= np.maximum(tall[..., 3:], 1e-6)
+    return outline(shrink(tall, 5))
+
+
 # ---------------------------------------------------------------- fire: 1 smoke to 15 white, for a palette each
 
 RAMPS = dict(
@@ -369,8 +378,10 @@ def dithered(p, colours=15):
     return np.where(on, idx, 0), c
 
 
-GUARDIANS = [(models.sentry, 48, 48, TOP), (models.warship, 80, 40, TOP), (models.crab, 48, 48, TOP), (models.twin, 80, 56, TOP),
-             (lambda k: models.skull(k, False), 80, 80, TOP), (lambda k: models.skull(k, True), 112, 80, TOP)]
+# Each with its model's size, and its own. On the 7800 they're 16 units or 32 wide, and as many lines high: 32 x 20 to 64 x 40 of our
+# pixels. That's what can be hit; these are only a little more.
+GUARDIANS = [(models.sentry, (48, 48), 40, 28, TOP), (models.warship, (80, 40), 72, 28, TOP), (models.crab, (48, 48), 40, 28, TOP), (models.twin, (80, 56), 72, 32, TOP),
+             (lambda k: models.skull(k, False), (80, 80), 72, 48, TOP), (lambda k: models.skull(k, True), (112, 80), 72, 48, TOP)]
 BOSS_FRAMES = 3
 
 
@@ -527,7 +538,7 @@ def font():
 
 # ---------------------------------------------------------------- putting it together
 
-TURNS = 12
+TURNS = 16
 
 
 def pictures(what):
@@ -535,19 +546,22 @@ def pictures(what):
     down = rot(0, 52).T                             # the saucers are seen from in front
     turn = lambda k, n: (rot(2, 25) @ rot(1, 360 * k / n) @ rot(0, 12)).T
     if what == "ship":
-        return Art([draw(models.ship, 28, 28, view=rot(2, -k * 11.25).T, light=TOP, rim_power=.1, ambient=.34) for k in range(17)])
-    if what in ("gold", "green"):
-        return Art([draw(models.saucer(k, what == "gold"), 24, 16, view=down) for k in range(4)])
+        return Art([draw(models.ship, 24, 24, view=rot(2, k * 11.25).T, scale=1.17, light=TOP, rim_power=.1, ambient=.34) for k in range(17)])
+    # As big beside the ship as on the 7800, where it's 16 pixels wide, a fighter 12, an interceptor 16, and the asteroid 32. Here it's 20
+    if what == "gold":
+        return Art([draw(models.saucer(k, True), 16, 12, view=rot(0, 62).T, scale=1.45) for k in range(4)])
+    if what == "green":
+        return Art([draw(models.saucer(k, False), 20, 12, view=rot(0, 60).T, scale=1.16) for k in range(4)])
     if what == "rocks":
-        return Art([draw(models.rock(), 32, 32, view=turn(k, TURNS)) for k in range(TURNS)])
+        return Art([draw(models.rock(), 40, 40, view=turn(k, TURNS), scale=.655) for k in range(TURNS)])
     if what == "pebbles":
         return Art([draw(models.rock(5, 6), 16, 16, view=turn(k, 3), line=False, light=KEY) for k in range(3)])
     if what == "prizes":
         return Art([draw(models.relic(k), 16, 16, view=(rot(1, 20) @ rot(0, -12)).T) for k in range(5)] + [orb(k) for k in range(4)] + [draw(models.heart, 12, 12)])
     if isinstance(what, int):
         st = SECTORS[what]
-        f, w, h, light = GUARDIANS[what]
-        return (tiles(nebula(st)), dithered(planet(st["planet"], st["seed"])), Art([draw(f(k), w, h, light=light)[:, :w // 2] for k in range(BOSS_FRAMES)]))
+        f, size, w, h, light = GUARDIANS[what]
+        return (tiles(nebula(st)), dithered(planet(st["planet"], st["seed"])), Art([squeeze(f(k), size, w, h, light=light)[:, :w // 2] for k in range(BOSS_FRAMES)]))
     return paint(painting(what))
 
 
@@ -577,10 +591,10 @@ def main():
     put("HEART", pack4(prizes.idx[9]))
     put("PUFF", b"".join(pack4(puff(k)) for k in range(4)), 32)
     defs.append(f"#define ART_KEEP {len(blob)}")
-    put("SHIP", ship.data, 28 * 28 // 2)
-    put("GOLD", gold.data, 192)
-    put("GREEN", green.data, 192)
-    put("ROCK", rocks.data, 512)
+    put("SHIP", ship.data, 24 * 24 // 2)
+    put("GOLD", gold.data, 96)
+    put("GREEN", green.data, 120)
+    put("ROCK", rocks.data, 800)
     put("PEBBLE", pebbles.data, 128)
     put("BOOM", b"".join(pack4(a) for a in fx), 512)
     put("SHOT", b"".join(pack4(shot(k)) for k in range(2)), 32)
@@ -599,7 +613,7 @@ def main():
     files = []
     for i, st in enumerate(SECTORS):
         (m, t, pal), (pl, pc), g = done[i]
-        _, w, h, _ = GUARDIANS[i]
+        _, _, w, h, _ = GUARDIANS[i]
         quarters = b"".join(pack4(pl[y:y + 64, x:x + 64]) for y in (0, 64) for x in (0, 64))
         files.append((m.astype(np.uint8).tobytes() + pack4(t.ravel()) + words([rgb555(c) for c in pal]) + pal16(pc) + g.pal + quarters, g.data))
         boss_max = max(boss_max, len(g.data))
@@ -643,7 +657,7 @@ def main():
         Image.fromarray(np.vstack([np.hstack(sheets[:3]), np.hstack(sheets[3:])]).astype(np.uint8)).save(look / "sectors.png")
         if views:
             Image.fromarray(np.hstack(views).astype(np.uint8)).save(look / "paintings.png")
-        S = np.zeros((230, 400, 3)) + rgb("0c0a20")
+        S = np.zeros((320, 400, 3)) + rgb("0c0a20")
         x = y = high = 0
 
         def show(idx, pal):
@@ -673,7 +687,7 @@ def main():
             show(bubble(k), P["BUBBLE"])
         for k in range(5):
             show(arrow(k), P["ARROW"])
-        Image.fromarray(S.astype(np.uint8)).resize((1600, 920), 0).save(look / "art.png")
+        Image.fromarray(S.astype(np.uint8)).resize((1600, 1280), 0).save(look / "art.png")
         Image.fromarray(np.vstack([v for _, v in letters]).astype(np.uint8)).save(look / "letters.png")
 
 

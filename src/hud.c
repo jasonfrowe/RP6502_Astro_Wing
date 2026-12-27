@@ -212,16 +212,16 @@ void hud_step(void)
         shown.score = score;
         text_score(1, 1, score, C_YELLOW);
     }
-    if (shown.shield != shield) {
-        shown.shield = shield;
-        bar(28, 8, 10, (uint8_t)((uint16_t)shield * 4 / 5), shield < 20 ? C_RED : shield < 50 ? C_YELLOW : C_CYAN);
+    if (shown.shield != R.player_shield) {
+        shown.shield = R.player_shield;
+        bar(28, 8, 10, (uint8_t)((uint16_t)R.player_shield * 4 / 5), R.player_shield < 20 ? C_RED : R.player_shield < 50 ? C_YELLOW : C_CYAN);
     }
     if (shown.lives != lives || shown.won != won) {
         shown.lives = lives;
         shown.won = won;
         gfx_icons(lives, won, true);
     }
-    uint8_t b = boss_on ? boss_hp : 255;
+    uint8_t b = boss_on ? R.boss_hp : 255;
     if (shown.boss != b) {
         if (b == 255 || shown.boss > 100)
             text_put(1, 11, b == 255 ? "SECTOR   ENEMIES   " : "GUARDIAN           ", C_GREY);
@@ -233,8 +233,8 @@ void hud_step(void)
         }
         shown.boss = b;
     }
-    if (b == 255 && shown.left != left) {
-        shown.left = left;
-        text_num(1, 28, left, 2, ' ', C_WHITE);
+    if (b == 255 && shown.left != R.fighters_remaining) {
+        shown.left = R.fighters_remaining;
+        text_num(1, 28, R.fighters_remaining, 2, ' ', C_WHITE);
     }
 }

@@ -20,7 +20,7 @@ foreach(f art banners sector1 sector2 sector3 sector4 sector5 sector6 pic_hero p
 endforeach()
 
 # Music for the OPL2: VGMs from tools/gen_music.py, packed for src/music.c.
-foreach(song Title Picket Patrol Belt Boss Over Clear Victory)
+foreach(song Song1 Song2 Song3 Boss)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/${song}.opl)
     add_custom_command(
         OUTPUT ${out}
@@ -58,6 +58,7 @@ target_link_options(RP6502_Astro_Wing PRIVATE -Oz)
 
 target_sources(RP6502_Astro_Wing PRIVATE
     src/main.c
+    src/rules.c
     src/game.c
     src/boss.c
     src/screens.c

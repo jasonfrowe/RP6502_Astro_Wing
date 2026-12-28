@@ -7,7 +7,7 @@ preset: llvm-mos/Release
 publish: RP6502_Astro_Wing.zip
 frames: 120
 -->
-[![Astro Wing: the title](screenshots/title.png)](https://jasonfrowe.github.io/RP6502_Astro_Wing/RP6502_Astro_Wing/)
+[![Astro Wing: playing it](screenshots/gameplay.gif)](https://jasonfrowe.github.io/RP6502_Astro_Wing/RP6502_Astro_Wing/)
 
 [Play it in your browser](https://jasonfrowe.github.io/RP6502_Astro_Wing/RP6502_Astro_Wing/), with a gamepad or a keyboard.
 

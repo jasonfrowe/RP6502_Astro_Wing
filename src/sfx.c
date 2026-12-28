@@ -10,7 +10,7 @@
 /*
  * From Cosmic Arc II. Most effects play on the PSG, from streams of steps in XRAM. Its channels
  * 2-7 are three lanes of two voices (gen/sfx_ids.h), each with its own priority: shots, hits and
- * chimes never cut each other off. Channels 0 and 1 are our engine: noise, for as long as it burns.
+ * chimes never cut each other off. Channels 0 and 1 are our engine, for as long as it burns.
  *
  * What the PSG can't do is samples, on the PCM device: one at a time, streamed
  * from ROM:pcm.bin through a buffer in XRAM. The music has all of the OPL2.
@@ -157,26 +157,28 @@ void sfx_init(void)
     pcm_init();
 }
 
-/* Two bands of noise, that rise and die away by the PSG's own envelopes */
+/* A rumble, that's a low wave whose pitch is never still, and a breath of noise. The PSG's noise is white at any frequency: most of it is
+ * above 3 kHz, so more of it is a harsh hiss. They rise and die away by the PSG's own envelopes */
+#define RUMBLE PSG_FREQ_HZ(85)
 void sfx_engine(bool on)
 {
     static bool was;
     on = on && !sfx_quiet;
-    if (on) {                   /* it flutters */
+    if (on) {
         static uint8_t t;
-        t += 37;
-        xram0_poke16(XRAM_PSG, PSG_FREQ_HZ(620) + (uint16_t)(t & 127) * 2);
+        t = t * 5 + 37;
+        xram0_poke16(XRAM_PSG, RUMBLE + t); /* to 170 Hz */
     }
     if (on == was)
         return;
     was = on;
     if (on) {
-        static const psg_channel_t c[2] = {{PSG_FREQ_HZ(620), 255, 10 << 4 | 7, 10 << 4 | 8, PSG_WAVE_NOISE | 8, PSG_PAN(-14) | PSG_GATE, 0},
-                                           {PSG_FREQ_HZ(210), 255, 8 << 4 | 5, 8 << 4 | 8, PSG_WAVE_NOISE | 9, PSG_PAN(14) | PSG_GATE, 0}};
+        static const psg_channel_t c[2] = {{RUMBLE, 255, 10 << 4 | 6, 10 << 4 | 8, PSG_WAVE_TRIANGLE | 8, PSG_PAN(0) | PSG_GATE, 0},
+                                           {PSG_FREQ_HZ(210), 255, 13 << 4 | 6, 13 << 4 | 8, PSG_WAVE_NOISE | 8, PSG_PAN(0) | PSG_GATE, 0}};
         xram0_write(XRAM_PSG, c, sizeof(c));
     } else {
-        xram0_poke8(XRAM_PSG + offsetof(psg_channel_t, pan_gate), PSG_PAN(-14));
-        xram0_poke8(XRAM_PSG + sizeof(psg_channel_t) + offsetof(psg_channel_t, pan_gate), PSG_PAN(14));
+        xram0_poke8(XRAM_PSG + offsetof(psg_channel_t, pan_gate), PSG_PAN(0));
+        xram0_poke8(XRAM_PSG + sizeof(psg_channel_t) + offsetof(psg_channel_t, pan_gate), PSG_PAN(0));
     }
 }
 

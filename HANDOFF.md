@@ -1,7 +1,8 @@
 # Where it is
 
 Everything in the 7800 game is here: the title with its scores and a demo, six sectors, six Guardians, the relics and what they give, PRO and EASY, game over,
-victory, and the high scores. All the tests pass. It has only been run in the emulator so far, not on a Picocomputer.
+victory, and the high scores. All the tests pass, and it runs on a real Picocomputer.
+A 12-page manual is in `docs/manual/`, made by `tools/make_manual.py`: the 7800 manual's story, and this version's facts.
 
 What's different from the 7800:
 - One rule, asked for: a Guardian keeps away from the ship by its own middle. The 7800 reckons with a 32 x 64 one, so its Guardians dive at a ship just below them.
@@ -11,5 +12,8 @@ What's different from the 7800:
 - Paintings: the title, a scene before the Flagship, and victory, in place of the drawn screens. Relics are always on the screen.
 - A demo after the scores. A shield bubble, sparks, a shaking screen and rocks far off in the Asteroid Belt, all only to look at.
 - The songs are the same, note for note, on the OPL2, with a sub-bass, weight for the drums and a quiet echo. The title's changes each time round, not every two minutes.
+- The engine is a low, wavering rumble with a little hiss (`sfx_engine()`), kept below the music: the hiss was once louder than it, and harsh. The PSG's noise is always white,
+  so it can only be made quieter, not darker. The two have a volume each.
 
-Ideas: a manual, as the Driver has; a gif for the README.
+`screenshots/gameplay.gif`, at the top of the README, is the emulator's own pictures, every third frame, with `debug_bot` and `debug_safe` on. It's kept under 10 MB, for Discord.
+

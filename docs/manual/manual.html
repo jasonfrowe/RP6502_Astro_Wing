@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Astro Wing: Game Manual (Picocomputer RP6502)</title>
+<!-- A 12-page 5 x 7 inch booklet. tools/make_manual.py makes its pictures and the PDF. -->
+<style>
+:root {
+  --page-w: 5in; --page-h: 7in; --base: 8.6pt; --pad: 0.34in 0.36in 0.38in;
+  --ink: #14161f; --paper: #fdfcf8; --muted: #555a68;
+  --scope: #070a22; --phos: #d8342c; --glow: #ffd84a; --cyan: #2a86d8;
+  --gold: #f2b01e; --red: #d93c4a; --deep: #1a1f5c;
+}
+@page { size: 5in 7in; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #555; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: var(--base); line-height: 1.31; color: var(--ink); }
+.page {
+  width: var(--page-w); height: var(--page-h); padding: var(--pad);
+  background: var(--paper); position: relative; overflow: hidden;
+  page-break-after: always; break-after: page; margin: 0 auto;
+}
+@media screen { .page { margin: 0.25in auto; box-shadow: 0 2px 14px rgba(0,0,0,.45); } }
+.folio {
+  position: absolute; bottom: 0.15in; left: 0; right: 0; text-align: center;
+  font-family: Futura, "Avenir Next", sans-serif; font-size: 0.8em;
+  color: var(--muted); letter-spacing: .1em;
+}
+
+h1, h2, h3 { font-family: Futura, "Avenir Next", "Helvetica Neue", sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin: 0; }
+h2 { font-size: 1.44em; line-height: 1.1; margin-bottom: 0.14em; color: var(--deep); }
+h2 + .stripes { margin-bottom: 0.7em; }
+h3 { font-size: 0.98em; margin: 0.72em 0 0.22em; letter-spacing: .07em; color: var(--deep); }
+.stripes { height: 0.46em; display: grid; grid-template-rows: 1fr 1fr 1fr; gap: 0.09em; width: 100%; }
+.stripes i { display: block; }
+.stripes i:nth-child(1) { background: var(--phos); }
+.stripes i:nth-child(2) { background: var(--cyan); }
+.stripes i:nth-child(3) { background: var(--gold); }
+
+p { margin: 0 0 0.48em; }
+ul, ol { margin: 0 0 0.50em; padding-left: 1.15em; }
+li { margin-bottom: 0.20em; }
+b, strong { font-weight: 700; }
+code { font-family: Menlo, Consolas, monospace; font-size: 0.88em; background: #ebecf3; padding: 0.05em 0.25em; border-radius: 0.18em; }
+
+.shot { display: block; width: 100%; image-rendering: pixelated; border: 0.08em solid #141a3c; border-radius: 0.12em; background: #000; }
+.shot.sm { width: 80%; margin: 0 auto; }
+.cap { font-size: 0.79em; color: var(--muted); margin: 0.20em 0 0.54em; text-align: center; }
+.note { border-left: 0.3em solid var(--gold); padding: 0.32em 0.56em; background: #faf4dc; margin: 0.45em 0; font-size: 0.93em; }
+.warn { border-left: 0.3em solid var(--red); padding: 0.32em 0.56em; background: #fae6e8; margin: 0.45em 0; font-size: 0.93em; }
+.tip { border-left: 0.3em solid var(--phos); padding: 0.32em 0.56em; background: #e7effc; margin: 0.45em 0; font-size: 0.93em; }
+
+table { border-collapse: collapse; width: 100%; margin: 0.22em 0 0.52em; font-size: 0.91em; }
+td, th { padding: 0.18em 0.26em; vertical-align: middle; text-align: left; border-bottom: 0.06em solid #d6d6de; }
+th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; font-size: 0.79em; letter-spacing: .07em; color: var(--muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em; align-items: start; }
+
+/* Cover */
+.cover { background: var(--scope); color: #fff; padding: 0; }
+.cover .band {
+  background: #000; color: #cfd9ff; font-family: Futura, "Avenir Next", sans-serif;
+  font-weight: 700; text-transform: uppercase; letter-spacing: .22em; font-size: 0.86em;
+  padding: 0.62em 0 0.52em; text-align: center;
+}
+.cover .band + .stripes { height: 0.62em; gap: 0; }
+.cover .title-block { text-align: center; padding: 1.05em 0.4in 0.45em; }
+.cover .title-main {
+  font-family: Futura, "Avenir Next", sans-serif; font-weight: 800; font-size: 3.5em;
+  letter-spacing: .22em; line-height: 1.04; color: var(--glow);
+  text-shadow: 0 3px 0 #14542b, 0 0 22px rgba(120,240,156,.45);
+}
+.cover .title-sub {
+  font-family: Futura, "Avenir Next", sans-serif; font-weight: 700; font-size: 0.95em;
+  letter-spacing: .28em; text-transform: uppercase; color: var(--cyan);
+  margin-top: 0.35em;
+}
+.cover .tagline {
+  text-align: center; font-size: 0.88em; color: #cdd5f0; margin: 0.45em 0.45in 2.4em;
+  font-style: italic;
+}
+.cover .art { display: block; width: 100%; image-rendering: pixelated; border-top: 2px solid #2f78e0; border-bottom: 2px solid #2f78e0; }
+.cover .foot {
+  position: absolute; bottom: 0; left: 0; right: 0; background: #000; text-align: center;
+  padding: 0.6em 0 0.65em; font-family: Futura, "Avenir Next", sans-serif;
+  font-size: 0.78em; letter-spacing: .12em; text-transform: uppercase; color: #d5dbf2;
+}
+.cover .foot b { color: var(--gold); }
+
+/* TOC */
+.toc { list-style: none; padding: 0; margin: 0.2em 0 0; }
+.toc li { display: flex; align-items: baseline; margin-bottom: 0.36em; font-size: 0.96em; }
+.toc li span:first-child { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.toc li .dots { flex: 1; border-bottom: 0.1em dotted #9aa59f; margin: 0 0.4em; transform: translateY(-0.22em); }
+
+/* Controls */
+.keys { display: grid; grid-template-columns: 8.2em 1fr; gap: 0.32em 0.55em; align-items: center; margin: 0.35em 0 0.55em; }
+.key {
+  background: var(--deep); color: #fff; font-family: Futura, "Avenir Next", sans-serif;
+  font-weight: 700; text-transform: uppercase; font-size: 0.74em; letter-spacing: .04em;
+  text-align: center; padding: 0.30em 0.25em; border-radius: 0.28em;
+}
+.key.a { background: #238a49; }
+.key.b { background: var(--red); }
+.key.c { background: #1f5fc0; }
+.key.st { background: #444e4a; }
+
+/* HUD callouts */
+.hud { position: relative; margin: 0.28em 0 1.45em; }
+.hud img { width: 100%; display: block; image-rendering: pixelated; border: 0.08em solid #141a3c; }
+.hud .tag {
+  position: absolute; top: 100%; transform: translateX(-50%); margin-top: 0.14em;
+  width: 1.36em; height: 1.36em; border-radius: 50%; background: var(--gold); color: #000;
+  font-family: Futura, "Avenir Next", sans-serif; font-weight: 700; font-size: 0.80em;
+  text-align: center; line-height: 1.36em; border: 0.08em solid #222;
+}
+.hud .tag.top { background: var(--cyan); color: #04151c; }
+.legend { display: grid; grid-template-columns: 1.55em 1fr; gap: 0.20em 0.38em; font-size: 0.89em; }
+.legend .n {
+  width: 1.36em; height: 1.36em; border-radius: 50%; background: var(--gold); color: #000;
+  font-family: Futura, "Avenir Next", sans-serif; font-weight: 700; font-size: 0.80em;
+  text-align: center; line-height: 1.36em; border: 0.08em solid #222;
+}
+.legend .n.top { background: var(--cyan); color: #04151c; }
+
+/* Sprite Dossiers */
+.foe { display: grid; grid-template-columns: 4.9em 1fr; gap: 0.55em; align-items: center; padding: 0.36em 0; border-bottom: 0.06em solid #d6d6de; }
+.foe:last-of-type { border-bottom: 0; }
+.foe .pic {
+  background: #0c1030; border-radius: 0.26em; height: 3.1em;
+  display: flex; align-items: center; justify-content: center; padding: 0.3em;
+  border: 0.06em solid #2c3a7a;
+}
+.foe .pic img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.foe h3 { margin: 0 0 0.08em; font-size: 0.93em; }
+.foe p { margin: 0; font-size: 0.89em; line-height: 1.25; }
+
+/* Ruled notes */
+.lines { margin-top: 0.45em; }
+.lines div { border-bottom: 0.06em solid #c0cbc4; height: 1.72em; }
+
+/* Back Cover */
+.back { background: var(--scope); color: #eceffc; }
+.back h2 { color: var(--glow); }
+.back .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.44em; margin: 0.52em 0 0.72em; }
+.back .grid4 img { width: 100%; image-rendering: pixelated; display: block; border: 0.08em solid #000; }
+.back p { color: #cfd6ee; }
+.back li { color: #dfe4f6; }
+.back .small { font-size: 0.79em; color: #929bc0; margin-top: 0.95em; }
+
+.cover .logo { display: block; width: 88%; margin: 4.4em auto 2.4em; image-rendering: pixelated; }
+.back .logo { display: block; width: 50%; margin: 0 auto 0.6em; image-rendering: pixelated; }
+.track { display: grid; grid-template-columns: 2.15in 1fr; gap: 0.7em; padding: 0.45em 0; border-bottom: 0.06em solid #d6d6de; align-items: center; }
+.track:last-of-type { border-bottom: 0; }
+.track img { width: 100%; image-rendering: pixelated; border: 0.08em solid #141a3c; }
+.track h3 { margin: 0 0 0.15em; } .track p { margin: 0 0 0.25em; font-size: 0.92em; }
+.track .facts { font-size: 0.8em; color: var(--muted); }
+.shot { max-width: 100%; }
+.foe .pic img { height: 2.3em; width: auto; }
+td.r, th.r { text-align: right; padding-right: 1.4em; }
+.shot.xs { width: 62%; margin: 0 auto; }
+.log td { height: 1.9em; }
+
+/* This one's own */
+.cover .art { border: 0; image-rendering: auto; }
+.cover .strip { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.08in; padding: 0.12in 0.12in 0; }
+.cover .strip img { width: 100%; display: block; image-rendering: pixelated; border: 0.06em solid #2a86d8; }
+.turns { display: block; width: 100%; image-rendering: pixelated; margin: 0.1em 0 0.5em; background: #0c1030; border-radius: 0.26em; padding: 0.3em; }
+.foe { grid-template-columns: 6.2em 1fr; padding: 0.5em 0; } .foe .pic { height: 4em; } .foe .pic img { height: auto; width: auto; max-width: none; max-height: none; zoom: 2; } .foe .pic img[src*="rock"] { zoom: 1.2; }
+.foe h3, .track h3 { display: flex; justify-content: space-between; } .foe h3 span { color: var(--muted); font-weight: 400; letter-spacing: .02em; }
+.tagged { position: relative; margin: 0.28em 0 0.6em; } .tagged img { width: 100%; display: block; image-rendering: pixelated; border: 0.08em solid #141a3c; }
+.tagged .n { position: absolute; transform: translate(-50%, -50%); }
+.n { width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--gold); color: #000; font-family: Futura, "Avenir Next", sans-serif; font-weight: 700; font-size: 0.8em; text-align: center; line-height: 1.4em; border: 0.08em solid #222; }
+.legend { gap: 0.28em 0.45em; font-size: 0.94em; }
+.track .who { display: flex; gap: 0.5em; align-items: center; margin-top: 0.3em; } .track .who img { width: auto; border: 0; height: auto; zoom: 0.95; } .track .who .bx { background: #0c1030; border-radius: 0.26em; padding: 0.25em 0.4em; }
+.track .who div:last-child { font-size: 0.86em; line-height: 1.22; color: #a3242e; }
+td.ico { width: 2.4em; background: #0c1030; text-align: center; border-color: #2c3a7a; } td.ico img { height: 1.7em; image-rendering: pixelated; display: block; margin: 0 auto; }
+.shot.xs { width: 57%; } .back .grid4 { width: 88%; margin-left: auto; margin-right: auto; } .back .bye { text-align: center; font-style: italic; margin-top: 0.4em; }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+<div class="band">For the Picocomputer RP6502</div><div class="stripes"><i></i><i></i><i></i></div>
+<img class="art" src="img/cover.jpg" alt="Astro Wing: Starfighter">
+<div class="strip"><img src="img/play.png" alt=""><img src="img/boss4.png" alt=""><img src="img/boss6.png" alt=""></div>
+<div class="foot"><b>Game Manual</b> &middot; One player &middot; Gamepad or keyboard</div>
+</section>
+
+<!-- 2 -->
+<section class="page">
+<h2>Mission Briefing</h2><div class="stripes"><i></i><i></i><i></i></div>
+<p><b>Attention, Commander!</b></p>
+<p>The galaxy is in peril. The <b>Evil Empire</b> has scattered the five ancient <b>Relics of Power</b> across the cosmos. They are the key to ultimate power, and if they stay in enemy hands, the universe is doomed.</p>
+<p>You are the pilot of the <b>M-78 Starfighter</b>, the most advanced ship in the fleet. Your orders are simple: warp to each sector, break the enemy blockade, and defeat the <b>Guardian</b> that holds the sector's Relic. Each Relic makes your ship better, and you will need all five for what waits at the end: the Empire's <b>Flagship</b>.</p>
+<img class="shot xs" src="img/play.png" alt="In battle"><div class="cap">Over THE BLOCKADE, the first of six sectors.</div>
+<h3>In this booklet</h3>
+<ul class="toc"><li><span>Getting started</span><span class="dots"></span><span>3</span></li><li><span>Controls and flying</span><span class="dots"></span><span>4</span></li><li><span>The screen</span><span class="dots"></span><span>5</span></li><li><span>Shields and Relics</span><span class="dots"></span><span>6</span></li><li><span>The enemy</span><span class="dots"></span><span>7</span></li><li><span>The Guardians</span><span class="dots"></span><span>8</span></li><li><span>The six sectors</span><span class="dots"></span><span>9</span></li><li><span>Scoring</span><span class="dots"></span><span>11</span></li><li><span>Commander's tips</span><span class="dots"></span><span>12</span></li></ul>
+<div class="folio">2</div>
+</section>
+
+<!-- 3 -->
+<section class="page">
+<h2>Getting Started</h2><div class="stripes"><i></i><i></i><i></i></div>
+<p>Load <code>RP6502_Astro_Wing.rp6502</code> on your Picocomputer, or play in a browser:</p>
+<p style="text-align:center"><b>jasonfrowe.github.io/RP6502_Astro_Wing/RP6502_Astro_Wing</b></p>
+<p>Use a USB gamepad or a keyboard. In a browser, click the picture first, so that it hears the keys.</p>
+<img class="shot sm" src="img/title.png" alt="The title screen"><div class="cap">Leave the title alone and it shows the high scores, then a demo.</div>
+<ol><li>Choose <b>PRO</b> or <b>EASY</b> with left and right.</li><li>Press <b>A</b>, <b>Start</b> or <b>Space</b>.</li><li>Each sector waits for you at <b>PRESS FIRE TO START</b>. Take a breath, then fire.</li></ol>
+<h3>Pro and Easy</h3>
+<p><b>PRO</b> is the game as it's meant to be. On <b>EASY</b> the fighters are slower and shoot less, your shots hit a little more easily, and your shield is filled after every sector. Each has its own table of high scores.</p>
+<div class="tip"><b>New to space?</b> Start on EASY, and spend the first sector just learning to stop.</div>
+<div class="folio">3</div>
+</section>
+
+<!-- 4 -->
+<section class="page">
+<h2>Controls and Flying</h2><div class="stripes"><i></i><i></i><i></i></div>
+<table><tr><th></th><th>Gamepad</th><th>Keyboard</th></tr>
+<tr><td><b>Turn</b></td><td>D-pad or left stick</td><td>Left, Right or A, D</td></tr>
+<tr><td><b>Thrust</b></td><td>B, Y, up, or a trigger</td><td>Up or W</td></tr>
+<tr><td><b>Fire</b></td><td>A or X</td><td>Space or Ctrl</td></tr>
+<tr><td><b>Pause</b></td><td>Start</td><td>P or Enter</td></tr>
+<tr><td><b>Quit,</b> when paused</td><td>Select</td><td>Esc or Backspace</td></tr></table>
+<p>Hold fire for a steady stream. Up to four shots fly at once, each for a second.</p>
+<h3>Space has no brakes</h3>
+<img class="turns" src="img/turns.png" alt="The ship, turning">
+<p>Your ship has sixteen headings, and real <b>momentum</b>. A burst of thrust keeps you moving until the drift slowly dies away. Turning doesn't change the way you're going, only the way you're pointing.</p>
+<ul><li><b>To slow down,</b> turn to face the other way, and thrust.</li><li><b>Tap</b> for fine control. Hold for top speed.</li><li>You can <b>fire one way while you drift another</b>. It's the best trick you have.</li></ul>
+<h3>Your place in space</h3>
+<p>You're always in the middle of the screen, and the battle moves around you. Each sector <b>wraps around</b>: fly far enough any way and you're back where you started. So is everything else.</p>
+<img class="shot xs" src="img/pause.png" alt="Paused"><div class="cap">The pause stops the game and the music. Start, or fire, goes on.</div>
+<div class="folio">4</div>
+</section>
+
+<!-- 5 -->
+<section class="page">
+<h2>The Screen</h2><div class="stripes"><i></i><i></i><i></i></div>
+<div class="tagged" style="width:80%;margin-left:auto;margin-right:auto"><img src="img/play.png" alt="The game"><span class="n" style="left:3.5%;top:12%">1</span><span class="n" style="left:50%;top:12%">2</span><span class="n" style="left:96.5%;top:12%">3</span><span class="n" style="left:3.5%;top:87.5%">4</span><span class="n" style="left:96.5%;top:87.5%">5</span></div>
+<div class="legend"><div class="n">1</div><div><b>Your score.</b></div>
+<div class="n">2</div><div><b>Sector, and enemies left:</b> how many more you must destroy before the Guardian comes.</div>
+<div class="n">3</div><div><b>Ships.</b> A heart for each, and the one you're flying is one of them.</div>
+<div class="n">4</div><div><b>Your shield.</b> It's yellow below half, and red below a fifth, when your ship flashes red too.</div>
+<div class="n">5</div><div><b>The five Relics.</b> The ones you've recovered are lit.</div></div>
+<h3>When the Guardian comes</h3>
+<img class="shot" src="img/bar.png" alt="The Guardian's bar"><div class="cap">Its strength takes the place of the count.</div>
+<div class="two" style="grid-template-columns:43% 1fr"><div><img class="shot" src="img/arrow.png" alt="The arrow"></div><div><p><b>The arrow</b> at the edge of the screen points the way to it.</p><p>It's there until the Guardian is in sight. Turn towards it and thrust.</p></div></div>
+<div class="folio">5</div>
+</section>
+
+<!-- 6 -->
+<section class="page">
+<h2>Shields and Relics</h2><div class="stripes"><i></i><i></i><i></i></div>
+<p>Your shield is 100 at its fullest. Everything that touches you wears it down:</p>
+<table><tr><td>An enemy's shot</td><td class="r">1</td></tr><tr><td>Ramming an enemy, which destroys it</td><td class="r">2</td></tr><tr><td>The asteroid</td><td class="r">10, again and again</td></tr><tr><td>A Guardian</td><td class="r">20, again and again</td></tr></table>
+<div class="warn"><b>Get away!</b> The asteroid and the Guardians throw you off, but they hurt for as long as you touch. A bad crash can cost a whole ship.</div>
+<p>You have <b>3 ships</b>. Lose one and the next starts the same sector with a full shield, and every enemy you've destroyed still counts.</p>
+<h3>Energy orbs</h3>
+<div class="foe"><div class="pic"><img src="img/orb.png" alt=""></div><div><h3>Orb<span>+10</span></h3><p>Every fourth green Interceptor that you shoot or ram leaves one. Fly into it for 10 of shield. Be quick: it&#8217;s gone in four seconds.</p></div></div>
+
+<h3>The Relics of Power</h3>
+<table><tr><td class="ico"><img src="img/relic1.png" alt=""></td><td><b>THE SEAL</b></td><td><b>Increased firepower:</b> your guns fire faster.</td></tr><tr><td class="ico"><img src="img/relic2.png" alt=""></td><td><b>THE CROWN</b></td><td><b>Increased speed:</b> a higher top speed.</td></tr><tr><td class="ico"><img src="img/relic3.png" alt=""></td><td><b>THE CHALICE</b></td><td><b>Max health up:</b> your shield is filled, on PRO too.</td></tr><tr><td class="ico"><img src="img/relic4.png" alt=""></td><td><b>THE STAR</b></td><td><b>Faster recharge:</b> your guns fire faster still.</td></tr><tr><td class="ico"><img src="img/relic5.png" alt=""></td><td><b>THE IDOL</b></td><td><b>Extra life:</b> one more ship.</td></tr></table>
+<p>Clearing a sector also gives you back 50 of your shield on <b>PRO</b>, or all of it on <b>EASY</b>.</p>
+<img class="shot xs" style="width:46%" src="img/clear.png" alt="Sector clear">
+<div class="folio">6</div>
+</section>
+
+<!-- 7 -->
+<section class="page">
+<h2>The Enemy</h2><div class="stripes"><i></i><i></i><i></i></div>
+<div class="foe"><div class="pic"><img src="img/fighter.png" alt=""></div><div><h3>Fighter<span>100</span></h3><p>Up to four of them hunt you at once, keeping close around you and shooting as they go. They get faster, and quicker to fire, up to Sector 5.</p></div></div>
+<div class="foe"><div class="pic"><img src="img/interceptor.png" alt=""></div><div><h3>Interceptor<span>250</span></h3><p>Crosses space from left to right in a long weave, and fires on the diagonal. Every fourth one leaves an energy orb.</p></div></div>
+<div class="foe"><div class="pic"><img src="img/rock.png" alt=""></div><div><h3>The asteroid<span></span></h3><p>It can&#8217;t be destroyed. There&#8217;s one in each sector, going round and round, and from Sector 3 it&#8217;s twice as fast. It stops shots, yours and theirs, and crushes any enemy in its way.</p></div></div>
+<div class="foe"><div class="pic"><img src="img/shot.png" alt=""></div><div><h3>Enemy fire<span></span></h3><p>Fighters and Guardians aim at where you are, in one of eight directions. Keep moving.</p></div></div>
+
+<img class="shot sm" src="img/gauntlet.png" alt="The Gauntlet" style="margin-top:0.7em"><div class="cap">THE GAUNTLET. Fighters, Interceptors, and what they shoot.</div>
+<div class="note"><b>They never stop coming.</b> More arrive even while you fight a Guardian. Clear a little space before you close in.</div>
+<div class="folio">7</div>
+</section>
+
+<!-- 8 -->
+<section class="page">
+<h2>The Guardians</h2><div class="stripes"><i></i><i></i><i></i></div>
+<p>Bring the count to <b>0</b> and the sector's <b>Guardian</b> warps in, somewhere out there. Follow the arrow.</p>
+<img class="shot sm" src="img/boss5.png" alt="A Guardian"><div class="cap">The Guardian of THE INNER RING.</div>
+<ul><li><b>It keeps its distance.</b> Come close and it backs away, so you can get near enough to shoot.</li>
+<li><b>It leaps.</b> At three quarters, half and a quarter of its strength it warps to somewhere else.</li>
+<li><b>It has help.</b> From Sector 2, Guardians launch fighters of their own.</li>
+<li><b>The asteroid moves it too.</b> One that's hit by it warps away, unhurt.</li>
+<li><b>Half the work is kept.</b> Once it's down to half, losing a ship won't undo that: it comes back at half strength.</li></ul>
+<div class="tip"><b>Low on shield?</b> Lose a ship while it has more than half its strength and it starts again with all of it. Try to get it to half first.</div>
+<div class="folio">8</div>
+</section>
+
+<!-- 9 -->
+<section class="page">
+<h2>The Sectors</h2><div class="stripes"><i></i><i></i><i></i></div>
+<div class="track"><img src="img/boss1.png" alt="THE BLOCKADE"><div><h3>1. THE BLOCKADE</h3><p>The enemy is slow here. It&#8217;s a good place to learn to fly.</p><div class="facts">20 enemies</div><div class="who"><div class="bx"><img src="img/guardian1.png" alt=""></div><div><b>The Guardian</b> fires slowly, and launches nothing. 17 hits.</div></div></div></div>
+<div class="track"><img src="img/boss2.png" alt="THE PICKET LINE"><div><h3>2. THE PICKET LINE</h3><p>They fly and fire faster.</p><div class="facts">40 enemies</div><div class="who"><div class="bx"><img src="img/guardian2.png" alt=""></div><div><b>The Guardian</b> is a wide warship, and launches fighters. 20 hits.</div></div></div></div>
+<div class="track"><img src="img/boss3.png" alt="THE ASTEROID BELT"><div><h3>3. THE ASTEROID BELT</h3><p>The asteroid comes at twice the speed, for the rest of the game.</p><div class="facts">60 enemies</div><div class="who"><div class="bx"><img src="img/guardian3.png" alt=""></div><div><b>The Guardian</b> is quick, and fires rapidly. 25 hits.</div></div></div></div>
+<div class="folio">9</div>
+</section>
+
+<!-- 10 -->
+<section class="page">
+<h2>More Sectors</h2><div class="stripes"><i></i><i></i><i></i></div>
+<div class="track"><img src="img/boss4.png" alt="THE GAUNTLET"><div><h3>4. THE GAUNTLET</h3><p>The fighters are at full speed now.</p><div class="facts">80 enemies</div><div class="who"><div class="bx"><img src="img/guardian4.png" alt=""></div><div><b>The Guardian</b> has two hulls. 34 hits.</div></div></div></div>
+<div class="track"><img src="img/boss5.png" alt="THE INNER RING"><div><h3>5. THE INNER RING</h3><p>The longest fight, and the fiercest fire.</p><div class="facts">99 enemies</div><div class="who"><div class="bx"><img src="img/guardian5.png" alt=""></div><div><b>The Guardian</b> is as big as the Flagship. 50 hits.</div></div></div></div>
+<div class="track"><img src="img/boss6.png" alt="THE FLAGSHIP"><div><h3>6. THE FLAGSHIP</h3><p>No count here. It&#8217;s waiting for you from the start.</p><div class="facts">Only one, and its fighters</div><div class="who"><div class="bx"><img src="img/guardian6.png" alt=""></div><div><b>The Flagship</b> hurls asteroids at you. 100 hits.</div></div></div></div>
+<div class="folio">10</div>
+</section>
+
+<!-- 11 -->
+<section class="page">
+<h2>Scoring</h2><div class="stripes"><i></i><i></i><i></i></div>
+<table><tr><th>For</th><th class="r">Points</th></tr><tr><td>A fighter</td><td class="r">100</td></tr><tr><td>An Interceptor</td><td class="r">250</td></tr><tr><td>An Interceptor that you ram</td><td class="r">100</td></tr><tr><td>An enemy crushed by the asteroid</td><td class="r">50</td></tr><tr><td>Each hit on a Guardian</td><td class="r">10</td></tr><tr><td>A Guardian, or the Flagship, destroyed</td><td class="r">5,000</td></tr></table>
+<h3>High scores</h3>
+<img class="shot xs" src="img/entry.png" alt="A new high score"><div class="cap">Turn to change a letter, and fire to take it.</div>
+<p>The best five of <b>PRO</b> and of <b>EASY</b> are kept when you switch off, in <code>SAVE:astrowing.dat</code>. In a browser, the browser keeps them.</p>
+<h3>Your rank</h3>
+<table><tr><th>Score</th><th>Rank</th></tr><tr><td>100,000</td><td><b>ACE</b></td></tr><tr><td>50,000</td><td><b>COMMANDER</b></td></tr><tr><td>25,000</td><td><b>CAPTAIN</b></td></tr><tr><td>10,000</td><td><b>PILOT</b></td></tr><tr><td>Below that</td><td><b>CADET</b></td></tr></table>
+<div class="folio">11</div>
+</section>
+
+<!-- 12 -->
+<section class="page back">
+<h2>Commander's Tips</h2><div class="stripes"><i></i><i></i><i></i></div>
+<ul style="margin-top:0.7em"><li><b>Master momentum.</b> You drifted? You died. Tap to correct your course, and turn around to brake.</li><li><b>Don't sit still.</b> They aim at where you are. A slow, steady drift is much harder to hit.</li><li><b>Let the rock work for you.</b> Lure fighters across its path. What it crushes counts, and it stops their shots.</li><li><b>Hunt the Interceptors.</b> They're worth 250, and every fourth one is an orb.</li><li><b>After a leap, go.</b> Follow the arrow before the fighters pile up.</li><li><b>Stand off and shoot.</b> A Guardian costs 20 at a touch.</li></ul>
+<div class="grid4"><img src="img/boss2.png" alt="The Picket Line"><img src="img/boss3.png" alt="The Asteroid Belt"><img src="img/boss6.png" alt="The Flagship"><img src="img/victory.png" alt="Victory"></div>
+<p class="bye">Good luck, Starfighter. The galaxy is counting on you.</p>
+<p>The rules and the four songs are those of <i>Astro Wing: Starfighter</i>, for the Atari 7800. The pictures and the sound are new: music on the Picocomputer's OPL2, guns and engine on its PSG, and explosions from samples, all at once.</p>
+<p class="small">Astro Wing, for the Picocomputer RP6502: picocomputer.github.io<br>The game and its source: github.com/jasonfrowe/RP6502_Astro_Wing<br>Free software, under the GNU General Public License, version 3.<br>Atari and Atari 7800 are trademarks of their owners. This is an independent game, not made or endorsed by Atari.</p>
+</section>
+
+</body>
+</html>

@@ -11,7 +11,9 @@ tests. HANDOFF.md has the current state: keep it up to date.
 - `aligned` matches the ship on the screen with its heading, all 16 ways: the pictures were once turned backwards, and nothing else noticed. It needs
   Pillow, so `run.py` runs itself in `.venv` (requirements.txt).
 - **The `.sav` beside the ROM is the player's own scores.** Give every emulator run its own `--save-file`.
-- Change the rules or the controls, and change README.md and `src/help.txt`.
+- Change the rules or the controls, and change README.md, `src/help.txt` and the manual.
+- The manual: the text is `docs/manual/manual.html`; `.venv/bin/python tools/make_manual.py` takes its pictures from the built game and prints the PDF (Chrome). Look at every page: what
+  doesn't fit is cut off.
 - A push to `main` publishes the web player. Commit and push only when the user says so.
 
 ## The compiler

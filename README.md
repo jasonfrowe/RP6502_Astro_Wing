@@ -11,6 +11,8 @@ frames: 120
 
 [Play it in your browser](https://jasonfrowe.github.io/RP6502_Astro_Wing/RP6502_Astro_Wing/), with a gamepad or a keyboard.
 
+📖 **[Read the 12-page manual (5"×7" PDF)](docs/manual/Astro_Wing_Manual_5x7.pdf)**
+
 | | |
 |---|---|
 | ![The Picket Line](screenshots/picket.png) | ![The Gauntlet](screenshots/gauntlet.png) |
@@ -51,6 +53,8 @@ python3 tests/run.py
 ```
 
 The pictures and music are drawn and written by scripts, and what they make is in the repository, so a build doesn't run them. To change them, `pip install -r requirements.txt`, then run `tools/gen_art.py`, `tools/gen_music.py` or `tools/gen_sfx.py`. The paintings are the 7800 game's cover art.
+
+The manual's text is `docs/manual/manual.html`; `tools/make_manual.py` takes its pictures from the built game and prints the PDF.
 
 The game's rules are [src/rules.c](src/rules.c), a translation of the 7800's program. A test plays recordings of the real one against it, 38,000 frames of them, and everything in each must be the same.
 

@@ -279,8 +279,31 @@ def arrow(g):
 
 def pause(g):
     g.play()("run 20").tap("p").state(PAUSE, 10).get("f", "R", R_SIZE)("run 90").shot("paused").get("g", "R", R_SIZE).tap("p").state(PLAY, 10)("run 30").get("h", "R", R_SIZE)
-    r = g.tap("p").state(PAUSE, 10).tap("escape").state(TITLE, 90).run()
+    r = g.tap("p").state(PAUSE, 10).tap("escape").state(PLAY, 10)("run 20").tap("escape").state(PAUSE, 10).tap("down").tap("enter").state(TITLE, 90).run()
     assert r["f"] == r["g"] != r["h"], r
+
+
+def press(g, *buttons):
+    for b in buttons:
+        g(f"pad 0 press {b}", "run 4", f"pad 0 release {b}", "run 8")
+    return g
+
+
+def leave(g):
+    """The pause's menu, and QUIT on the title and over the scores, with a gamepad and then with the keys. B only points at QUIT, and View does nothing"""
+    g("pad 0 connect western sticks").play(safe=1)("run 20")
+    press(g, "select", "b").get("view", "state")
+    press(g, "start").state(PAUSE, 10).shot("paused")
+    press(g, "b").get("b", "state")
+    press(g, "start", "down").shot("chosen")
+    press(g, "start").get("start", "state")             # Start goes on, whatever is chosen
+    press(g, "start", "down", "a").state(TITLE, 90)("run 60")
+    press(g, "b", "b").shot("quit").get("title", "state")
+    press(g, "a")("run 30", "expect exit 0")
+    assert g.run() == dict(view=PLAY, b=PLAY, start=PLAY, title=TITLE)
+    for key in ("enter", "escape"):                     # held: it pauses once, and goes on once
+        g.play(safe=1)("run 20", f"press {key}", "run 30").state(PAUSE, 1)(f"release {key}", "run 8", f"press {key}", "run 30").state(PLAY, 1).run()
+    g("run 100").state(SCORES)("run 30").tap("down").shot("scores").tap("enter")("run 30", "expect exit 0").run()
 
 
 def scores(easy):
@@ -304,9 +327,9 @@ def scores(easy):
 
 
 def pads(g):
-    """A gamepad: the stick turns, B thrusts, A fires, Start pauses"""
-    g("pad 0 connect western sticks").alone()("pad 0 stick 127 0 0 0", "run 14", "pad 0 stick 0 0 0 0", "run 2").rules("angle", "angle").empty()("pad 0 press b", "run 20").rules("vx", "vx_p")
-    g("pad 0 release b", "pad 0 press a", "run 3").rules("t", "blife")("pad 0 release a", "run 2", "pad 0 press start", "run 3", "pad 0 release start").state(PAUSE, 10)
+    """A gamepad: the stick turns, X thrusts, A fires, Start pauses"""
+    g("pad 0 connect western sticks").alone()("pad 0 stick 127 0 0 0", "run 14", "pad 0 stick 0 0 0 0", "run 2").rules("angle", "angle").empty()("pad 0 press x", "run 20").rules("vx", "vx_p")
+    g("pad 0 release x", "pad 0 press a", "run 3").rules("t", "blife")("pad 0 release a", "run 2", "pad 0 press start", "run 3", "pad 0 release start").state(PAUSE, 10)
     r = g.run()
     assert r["angle"] == 4 and r["vx"] > 50 and r["t"] > 0, r
 
@@ -358,7 +381,7 @@ def sound(g):
         assert rms > low and peak < .99, (part, rms, peak)
 
 
-TESTS = dict(compiler=compiler, title=title, rules=rules, port=port, aligned=aligned, sizes=sizes, loss=loss, arrow=arrow, pause=pause, pads=pads, songs=songs, sound=sound, pro=scores(0), easy=scores(1))
+TESTS = dict(compiler=compiler, title=title, rules=rules, port=port, aligned=aligned, sizes=sizes, loss=loss, arrow=arrow, pause=pause, leave=leave, pads=pads, songs=songs, sound=sound, pro=scores(0), easy=scores(1))
 TESTS |= {f"rate{n + 1}": rate(n) for n in range(6)} | {f"course{n + 1}": course(n) for n in range(6)}
 
 

@@ -23,10 +23,11 @@ frames: 120
 | | Gamepad | Keyboard |
 |---|---|---|
 | Turn | d-pad or left stick | Left, Right or A, D |
-| Thrust | B, up or a trigger | Up or W |
-| Fire | A or X | Space or Ctrl |
-| Pause | Start | P or Enter |
-| Quit | Select | Esc |
+| Thrust | X, up or a trigger | Up or W |
+| Fire | A | Space or Ctrl |
+| Pause: a menu, with the title screen | Start | P, Enter or Esc |
+| Menus: choose, back | A, B | Enter, Esc |
+| Leave the game | QUIT, on the title | |
 
 Destroy the enemies in a sector and its Guardian comes. An arrow at the edge of the screen points to it until you can see it. It leaps away when it's hurt, and it has a Relic, which makes your ship better.
 

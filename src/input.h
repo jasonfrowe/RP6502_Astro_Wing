@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* From a gamepad or the keyboard */
-enum { IN_UP = 1, IN_DOWN = 2, IN_LEFT = 4, IN_RIGHT = 8, IN_FIRE = 16, IN_THRUST = 32, IN_START = 64, IN_QUIT = 128 };
+enum { IN_UP = 1, IN_DOWN = 2, IN_LEFT = 4, IN_RIGHT = 8, IN_FIRE = 16, IN_THRUST = 32, IN_START = 64, IN_BACK = 128 };
 
 void input_init(void);
 void input_update(void);     /* once a step */

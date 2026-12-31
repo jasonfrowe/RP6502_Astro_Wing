@@ -4,6 +4,8 @@ Everything in the 7800 game is here: the title with its scores and a demo, six s
 victory, and the high scores. All the tests pass, and it runs on a real Picocomputer.
 A 12-page manual is in `docs/manual/`, made by `tools/make_manual.py`: the 7800 manual's story, and this version's facts.
 
+Same controls as the other games (2026-12-30, for V1.1; the user approved it on hardware): Start pauses, with RESUME and TITLE SCREEN; B or Esc goes back, and on the title only points at QUIT, the last line; Start goes on whatever is chosen; View and Xbox do nothing. The manual has the new buttons.
+
 What's different from the 7800:
 - One rule, asked for: a Guardian keeps away from the ship by its own middle. The 7800 reckons with a 32 x 64 one, so its Guardians dive at a ship just below them.
 - The arrow to the Guardian keeps to the way it has round space until that's the longer by 128 units, never blinks, and slides along the edge of the screen until the Guardian is in sight.

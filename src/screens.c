@@ -1,4 +1,5 @@
 /* The course of a game: the title and its demo, a sector's start and end, the end of it all, and the high scores. */
+#include <stdlib.h>
 #include <string.h>
 #include "game.h"
 #include "input.h"
@@ -25,14 +26,23 @@ static bool go(void)
 
 /* ---------------------------------------------------------------- the title */
 
+static bool second; /* the menu's other row: QUIT on the title, TITLE SCREEN in the pause */
+
+static void menu_row(uint8_t row, uint8_t col, const char *name, bool chosen)
+{
+    text_put(row, col, chosen ? ">" : " ", C_RED);
+    text_put(row, col + 2, name, chosen ? C_WHITE : C_GREY);
+}
+
 static void title_text(void)
 {
     text_rows_clear(26, 4);
     text_panel(27, 2, 4, 32);
-    text_put(27, 6, "FIRE TO START", C_WHITE);
-    text_put(28, 6, easy ? "< EASY >" : "< PRO >", easy ? C_GREEN : C_RED);
-    text_put(27, 24, "HIGH SCORE", C_GREY);
-    text_score(28, 28, saved[easy].score[0], C_YELLOW);
+    menu_row(27, 5, "START", !second);
+    menu_row(28, 5, "QUIT", second);
+    text_put(27, 14, easy ? "< EASY >" : "< PRO >", easy ? C_GREEN : C_RED);
+    text_put(27, 25, "HIGH SCORE", C_GREY);
+    text_score(28, 29, saved[easy].score[0], C_YELLOW);
 }
 
 void title_enter(void)
@@ -46,6 +56,7 @@ void title_enter(void)
         title_song = SONG_1;
     music_play(title_song);
     demo = false;
+    second = false;
     title_text();
     set_state(ST_TITLE);
 }
@@ -318,14 +329,52 @@ static void entry_step(void)
 
 /* ---------------------------------------------------------------- a step */
 
+static void pause_text(void)
+{
+    menu_row(20, 13, "RESUME", !second);
+    menu_row(21, 13, "TITLE SCREEN", second);
+}
+
 static void pause_enter(void)
 {
     banner(BANNER_PAUSED, 32, BANNER_STAY);
-    text_panel(20, 2, 9, 22);
-    text_mid(20, "START TO GO ON", C_WHITE);
-    text_mid(21, "ESC TO QUIT", C_GREY);
+    text_panel(20, 2, 11, 18);
+    second = false;
+    pause_text();
     music_pause(true);
     set_state(ST_PAUSE);
+}
+
+/* Back to the monitor, or a launcher */
+static void quit(void)
+{
+    sfx_engine(false);
+    music_stop();
+    exit(0);
+}
+
+/* On the title and over the scores. True if a game has begun */
+static bool title_menu(void)
+{
+    rules_rand();               /* no two games are alike */
+    if (go()) {
+        if (second)
+            quit();
+        new_game(false);
+        return true;
+    }
+    if (pressed(IN_UP | IN_DOWN))
+        second = !second;
+    else if (pressed(IN_BACK))  /* it only points there: nobody leaves by accident */
+        second = true;
+    else if (pressed(IN_LEFT | IN_RIGHT))
+        easy ^= 1;
+    else
+        return false;
+    sfx_play(SFX_SELECT, SFX_PRI_HIT);
+    title_text();
+    st_t = 0;
+    return false;
 }
 
 void game_step(void)
@@ -336,23 +385,11 @@ void game_step(void)
         input_pretend(state == ST_PLAY ? bot() : st_t > 60 ? IN_FIRE : 0);
     switch (state) {
     case ST_TITLE:
-        rules_rand();           /* no two games are alike */
-        if (pressed(IN_UP | IN_DOWN | IN_LEFT | IN_RIGHT)) {
-            easy ^= 1;
-            sfx_play(SFX_SELECT, SFX_PRI_HIT);
-            title_text();
-            st_t = 0;
-        } else if (go()) {
-            new_game(false);
-        } else if (st_t > 600) {
+        if (!title_menu() && st_t > 600)
             scores_enter();
-        }
         break;
     case ST_SCORES:
-        rules_rand();
-        if (go())
-            new_game(false);
-        else if (st_t > 480)
+        if (!title_menu() && st_t > 480)
             new_game(true);
         break;
     case ST_READY:
@@ -361,18 +398,16 @@ void game_step(void)
         if (go()) {
             sfx_play(SFX_SELECT, SFX_PRI_HIT);
             play_enter();
-        } else if (pressed(IN_QUIT)) {
-            title_enter();
         }
         break;
     case ST_PLAY:
         if (demo) {
-            if (go() || pressed(IN_QUIT) || st_t > 1500) {
+            if (go() || pressed(IN_BACK) || st_t > 1500) {
                 title_enter();
                 break;
             }
             input_pretend(bot());
-        } else if (pressed(IN_START) || pressed(IN_QUIT)) {
+        } else if (pressed(IN_START)) {
             pause_enter();
             break;
         }
@@ -445,10 +480,14 @@ void game_step(void)
             entry_enter();
         break;
     case ST_PAUSE:
-        if (pressed(IN_START) || pressed(IN_FIRE)) {
+        if (pressed(IN_UP | IN_DOWN)) {
+            second = !second;
+            pause_text();
+            sfx_play(SFX_SELECT, SFX_PRI_HIT);
+        } else if (pressed(IN_START | IN_BACK) || (pressed(IN_FIRE) && !second)) {
             music_pause(false);
             play_enter();
-        } else if (pressed(IN_QUIT)) {
+        } else if (pressed(IN_FIRE)) {
             music_pause(false);
             title_enter();
         }

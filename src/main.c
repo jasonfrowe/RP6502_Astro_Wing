@@ -26,6 +26,7 @@ void breathe(void)
 
 int main(void)
 {
+    launched = ria_attr_get(RIA_ATTR_LAUNCHER) > 0;
     save_load();
     gfx_init();
     input_init();

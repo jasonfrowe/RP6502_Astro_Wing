@@ -9,7 +9,8 @@ enemies in a sector and its Guardian comes; an arrow points to it.
   Pause      P, Enter or Esc            Start
   Menus      Enter and Esc              A and B
 
-The pause has the way to the title, and the title has QUIT.
+The pause has the way to the title. Started from a launcher, the
+title has QUIT, which goes back to it.
 
 The asteroid can't be destroyed, but it crushes whatever it hits: keep off it.
 It goes round space, and comes back.

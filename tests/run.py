@@ -298,12 +298,13 @@ def leave(g):
     press(g, "start", "down").shot("chosen")
     press(g, "start").get("start", "state")             # Start goes on, whatever is chosen
     press(g, "start", "down", "a").state(TITLE, 90)("run 60")
+    press(g, "b").shot("alone").get("alone", "second")("poke launched 1")              # As if a launcher had started it: without one there's no QUIT
     press(g, "b", "b").shot("quit").get("title", "state")
     press(g, "a")("run 30", "expect exit 0")
-    assert g.run() == dict(view=PLAY, b=PLAY, start=PLAY, title=TITLE)
+    assert g.run() == dict(view=PLAY, b=PLAY, start=PLAY, title=TITLE, alone=0)
     for key in ("enter", "escape"):                     # held: it pauses once, and goes on once
         g.play(safe=1)("run 20", f"press {key}", "run 30").state(PAUSE, 1)(f"release {key}", "run 8", f"press {key}", "run 30").state(PLAY, 1).run()
-    g("run 100").state(SCORES)("run 30").tap("down").shot("scores").tap("enter")("run 30", "expect exit 0").run()
+    g("run 100", "poke launched 1").state(SCORES)("run 30").tap("down").shot("scores").tap("enter")("run 30", "expect exit 0").run()
 
 
 def scores(easy):

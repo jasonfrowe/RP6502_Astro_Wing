@@ -95,6 +95,7 @@ void boss_dying_step(void);
 enum { ST_TITLE, ST_SCORES, ST_READY, ST_PLAY, ST_DEAD, ST_CLEAR, ST_SCENE, ST_OVER, ST_ENTRY, ST_VICTORY, ST_PAUSE };
 extern uint8_t state;
 extern uint16_t st_t;             /* steps in it */
+extern bool launched; /* by a launcher: then the title has QUIT */
 void title_enter(void);
 void ship_lost(void);
 void boss_beaten(void);

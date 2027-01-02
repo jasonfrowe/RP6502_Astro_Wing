@@ -28,6 +28,8 @@ static bool go(void)
 
 static bool second; /* the menu's other row: QUIT on the title, TITLE SCREEN in the pause */
 
+bool launched; /* QUIT is there only if a launcher started us: without one, exit() stops a MiSTer, a Pocket, RetroArch or a web page for good */
+
 static void menu_row(uint8_t row, uint8_t col, const char *name, bool chosen)
 {
     text_put(row, col, chosen ? ">" : " ", C_RED);
@@ -39,7 +41,8 @@ static void title_text(void)
     text_rows_clear(26, 4);
     text_panel(27, 2, 4, 32);
     menu_row(27, 5, "START", !second);
-    menu_row(28, 5, "QUIT", second);
+    if (launched)
+        menu_row(28, 5, "QUIT", second);
     text_put(27, 14, easy ? "< EASY >" : "< PRO >", easy ? C_GREEN : C_RED);
     text_put(27, 25, "HIGH SCORE", C_GREY);
     text_score(28, 29, saved[easy].score[0], C_YELLOW);
@@ -363,9 +366,9 @@ static bool title_menu(void)
         new_game(false);
         return true;
     }
-    if (pressed(IN_UP | IN_DOWN))
+    if (launched && pressed(IN_UP | IN_DOWN))
         second = !second;
-    else if (pressed(IN_BACK))  /* it only points there: nobody leaves by accident */
+    else if (launched && pressed(IN_BACK))  /* it only points there: nobody leaves by accident */
         second = true;
     else if (pressed(IN_LEFT | IN_RIGHT))
         easy ^= 1;

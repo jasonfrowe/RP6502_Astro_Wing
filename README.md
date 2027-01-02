@@ -27,7 +27,7 @@ frames: 120
 | Fire | A | Space or Ctrl |
 | Pause: a menu, with the title screen | Start | P, Enter or Esc |
 | Menus: choose, back | A, B | Enter, Esc |
-| Leave the game | QUIT, on the title | |
+| Leave the game, if started from the [Arcade](https://github.com/jasonfrowe/RP6502_Arcade) or another launcher | QUIT, on the title | |
 
 Destroy the enemies in a sector and its Guardian comes. An arrow at the edge of the screen points to it until you can see it. It leaps away when it's hurt, and it has a Relic, which makes your ship better.
 
